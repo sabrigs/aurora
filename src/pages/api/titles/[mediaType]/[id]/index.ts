@@ -12,7 +12,7 @@ export const GET: APIRoute = async ({ request, params }) => {
   const mediaType = params.mediaType;
   const id = Number(params.id);
 
-  if ((mediaType !== 'movie' && mediaType !== 'tv') || !Number.isInteger(id)) {
+  if ((mediaType !== 'movie' && mediaType !== 'tv') || !Number.isInteger(id) || id < 1) {
     return new Response(JSON.stringify({ error: 'invalid_title' }), {
       status: 400,
       headers: { 'content-type': 'application/json' },
@@ -37,12 +37,13 @@ export const GET: APIRoute = async ({ request, params }) => {
         seasons: details.seasons,
         year: details.year,
         lastSeasonYear: details.lastSeasonYear,
-        providers,
+        // Sem `providers` quando a TMDB falhou: o cliente não guarda o card incompleto e a resposta não fica em cache.
+        ...(providers ? { providers } : {}),
       }),
       {
         headers: {
           'content-type': 'application/json',
-          'cache-control': 'private, max-age=600',
+          'cache-control': providers ? 'private, max-age=600' : 'no-store',
           vary: 'cookie',
         },
       },

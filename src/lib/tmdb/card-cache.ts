@@ -43,6 +43,8 @@ export function readCardSummary(mediaType: string, id: number): CardSummary | nu
 }
 
 export function writeCardSummary(mediaType: string, id: number, summary: CardSummary) {
+  // Resposta sem a lista de streamings é incompleta (a TMDB falhou): não guarda, para buscar de novo depois.
+  if (!Array.isArray(summary.providers)) return;
   try {
     localStorage.setItem(keyFor(mediaType, id), JSON.stringify({ at: Date.now(), summary }));
   } catch {

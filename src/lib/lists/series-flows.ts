@@ -112,7 +112,7 @@ export const SERIES_INTERCEPTS: Record<string, SeriesIntercept> = {
     if (status.has('watched')) return false;
     if (await confirmMarkWatched(ref, closeMenu)) {
       // A série já está em "Watched": só falta entrar em "Favorites".
-      await markFavorite(ref, new Set<SystemKind>(['watched']));
+      await markFavorite(ref);
     }
     return true;
   },

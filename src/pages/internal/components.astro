@@ -10,7 +10,11 @@ import AddStatusButton from '../../components/titles/AddStatusButton.astro';
 import '../../styles/popover.css';
 import { semanticTokens } from '../../styles/tokens';
 
-// Página interna: não linkada no site e marcada como noindex.
+// Página interna de desenvolvimento: em produção não existe (404).
+if (!import.meta.env.DEV) {
+	return new Response(null, { status: 404 });
+}
+
 const tokens = semanticTokens();
 const tokenNames = Object.keys(tokens);
 ---

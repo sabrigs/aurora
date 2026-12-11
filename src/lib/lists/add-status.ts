@@ -43,7 +43,7 @@ const ACTIONS: Record<string, { label: string; icon: string; run: Action }> = {
   'mark-watching': { icon: ICONS.play, label: 'action.markWatching', run: (ref) => markWatching(ref) },
   'remove-watching': { icon: ICONS.trash, label: 'action.removeWatching', run: (ref) => removeFromWatching(ref) },
   'mark-watched': { icon: ICONS.check, label: 'action.markWatched', run: (ref) => markWatched(ref) },
-  'mark-favorite': { icon: ICONS.heart, label: 'action.markFavorite', run: (ref, status) => markFavorite(ref, status) },
+  'mark-favorite': { icon: ICONS.heart, label: 'action.markFavorite', run: (ref) => markFavorite(ref) },
   'remove-watched': { icon: ICONS.trash, label: 'action.removeWatched', run: (ref) => removeFromWatched(ref) },
   'remove-favorite': { icon: ICONS.heartBroken, label: 'action.removeFavorite', run: (ref) => removeFromFavorites(ref) },
 };

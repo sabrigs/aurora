@@ -19,7 +19,7 @@ const country = countryName(Astro.locals.region, lang);
 const mediaType = Astro.params.mediaType;
 const id = Number(Astro.params.id);
 
-if ((mediaType !== 'movie' && mediaType !== 'tv') || !Number.isInteger(id)) {
+if ((mediaType !== 'movie' && mediaType !== 'tv') || !Number.isInteger(id) || id < 1) {
 	return Astro.redirect('/');
 }
 
@@ -256,6 +256,11 @@ const poster = posterUrl(details.posterPath, 'w342');
 
 		// O botão só aparece quando há mais membros do que cabem na primeira linha.
 		const updateButton = () => {
+			// Página trocada pela navegação: solta o listener (senão cada visita deixa um a mais no window).
+			if (!list.isConnected) {
+				window.removeEventListener('resize', updateButton);
+				return;
+			}
 			if (list.classList.contains('is-expanded')) return;
 			const hidden = [...list.children].some((member) => getComputedStyle(member).display === 'none');
 			button.hidden = !hidden && total <= list.children.length;

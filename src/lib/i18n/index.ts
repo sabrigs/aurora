@@ -39,6 +39,8 @@ export const serverT = (locals: { lang?: Lang }) => {
 
 // Grava o idioma e recarrega: o conteúdo (títulos, pôsteres, textos) vem do servidor no idioma novo.
 export function setLang(lang: Lang) {
-  document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
+  // `secure` em HTTPS (produção); em localhost (http) o navegador descartaria o cookie.
+  const secure = window.location.protocol === 'https:' ? '; secure' : '';
+  document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax${secure}`;
   window.location.reload();
 }

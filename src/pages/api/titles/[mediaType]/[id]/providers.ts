@@ -11,20 +11,29 @@ export const GET: APIRoute = async ({ request, params }) => {
   const mediaType = params.mediaType;
   const id = Number(params.id);
 
-  if ((mediaType !== 'movie' && mediaType !== 'tv') || !Number.isInteger(id)) {
+  if ((mediaType !== 'movie' && mediaType !== 'tv') || !Number.isInteger(id) || id < 1) {
     return new Response(JSON.stringify({ error: 'invalid_title' }), {
       status: 400,
       headers: { 'content-type': 'application/json' },
     });
   }
 
-  const providers = await getTitleStreamingProviders(mediaType as MediaType, id).catch(() => []);
+  try {
+    const providers = await getTitleStreamingProviders(mediaType as MediaType, id);
 
-  return new Response(JSON.stringify({ brands: providers.map((provider) => provider.name) }), {
-    headers: {
-      'content-type': 'application/json',
-      'cache-control': 'private, max-age=3600',
-      vary: 'cookie',
-    },
-  });
+    return new Response(JSON.stringify({ brands: providers.map((provider) => provider.name) }), {
+      headers: {
+        'content-type': 'application/json',
+        'cache-control': 'private, max-age=3600',
+        vary: 'cookie',
+      },
+    });
+  } catch (error) {
+    // Erro da TMDB não pode virar "sem streamings" em cache: responde 502, sem cache, e o cliente tenta de novo.
+    console.error(error);
+    return new Response(JSON.stringify({ error: 'upstream_error' }), {
+      status: 502,
+      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    });
+  }
 };

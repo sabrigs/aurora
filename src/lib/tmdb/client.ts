@@ -8,6 +8,21 @@ const BASE_URL = 'https://api.themoviedb.org/3';
 
 export type MediaType = 'movie' | 'tv';
 
+// Erro de uma resposta da TMDB (ex.: 404 para título que não existe). Quem chama decide pelo `status`,
+// em vez de ler a mensagem.
+export class TmdbError extends Error {
+  readonly status: number;
+
+  constructor(status: number, path: string) {
+    super(`TMDB ${status} em ${path}`);
+    this.name = 'TmdbError';
+    this.status = status;
+  }
+}
+
+// Sem resposta em 8s a chamada falha: uma TMDB lenta não pode segurar a função do servidor até o limite da plataforma.
+const REQUEST_TIMEOUT_MS = 8000;
+
 type QueryValue = string | number | boolean | undefined;
 
 // Cache em memória das respostas da TMDB. Dados de catálogo mudam devagar, então
@@ -22,10 +37,11 @@ async function request<T>(url: URL, path: string): Promise<T> {
       Authorization: `Bearer ${TMDB_READ_TOKEN}`,
       Accept: 'application/json',
     },
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 
   if (!response.ok) {
-    throw new Error(`TMDB ${response.status} em ${path}`);
+    throw new TmdbError(response.status, path);
   }
 
   return (await response.json()) as T;

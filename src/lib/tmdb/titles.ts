@@ -342,7 +342,7 @@ export async function getSameDirectorTitles(
   return Promise.all(
     top.map(async (credit) => {
       const summary = toSummary(credit, mediaType);
-      const providers = await getCardProviders(mediaType, credit.id);
+      const providers = (await getCardProviders(mediaType, credit.id)) ?? [];
       try {
         const details = await getTitleDetails(mediaType, credit.id);
         return { ...summary, providers, runtime: details.runtime, genre: details.genres[0] ?? null, status: details.status, seasons: details.seasons, year: details.year, lastSeasonYear: details.lastSeasonYear };

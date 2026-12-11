@@ -82,17 +82,19 @@ export async function getTitleStreamingProviders(
 }
 
 // Streamings (marca + logo) em que o título está no país da pessoa, para os cards. Traz até 4: os 3 primeiros
-// viram logos e o 4º só indica que há mais ("+"). Sem dados ou com erro, devolve lista vazia.
+// viram logos e o 4º só indica que há mais ("+"). Sem streamings, devolve lista vazia; se a TMDB falhar,
+// devolve null: quem chama precisa distinguir "não há streamings" de "não consegui saber" para não guardar
+// em cache um resultado que na verdade é um erro.
 export interface CardProvider {
   name: string;
   logoPath: string | null;
 }
 
-export async function getCardProviders(mediaType: MediaType, id: number): Promise<CardProvider[]> {
+export async function getCardProviders(mediaType: MediaType, id: number): Promise<CardProvider[] | null> {
   try {
     const providers = await getTitleStreamingProviders(mediaType, id);
     return providers.slice(0, 4).map(({ name, logoPath }) => ({ name, logoPath }));
   } catch {
-    return [];
+    return null;
   }
 }

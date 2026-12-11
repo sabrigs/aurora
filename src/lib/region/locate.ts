@@ -9,8 +9,11 @@ const COOKIE_DAYS = 30;
 
 const hasRegionCookie = () => document.cookie.split('; ').some((entry) => entry.startsWith(`${REGION_COOKIE}=`));
 
+// `secure` em HTTPS (produção); em localhost (http) o navegador descartaria o cookie.
+const secureFlag = () => (window.location.protocol === 'https:' ? '; secure' : '');
+
 const saveRegion = (region: string) => {
-  document.cookie = `${REGION_COOKIE}=${region}; path=/; max-age=${COOKIE_DAYS * 86400}; samesite=lax`;
+  document.cookie = `${REGION_COOKIE}=${region}; path=/; max-age=${COOKIE_DAYS * 86400}; samesite=lax${secureFlag()}`;
 };
 
 type Located = { status: 'ok'; region: string } | { status: 'failed' } | { status: 'signed-out' };

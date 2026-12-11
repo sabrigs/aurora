@@ -4,6 +4,8 @@ import { supabase } from '../supabase.js';
 import { clearSeriesProgress, getWatchedEpisodes, invalidateWatchedCache, type EpisodeRef } from './progress';
 
 export type SystemKind = 'to_watch' | 'watching' | 'watched' | 'favorites';
+// Listas de status: um título fica em no máximo uma delas.
+export type StatusKind = Exclude<SystemKind, 'favorites'>;
 export type MediaType = 'movie' | 'tv';
 
 export interface TitleRef {
@@ -88,6 +90,20 @@ async function deleteItem(kind: SystemKind, ref: TitleRef) {
   if (error) throw error;
 }
 
+// Muda o status do título (e, opcionalmente, o favorito) numa única transação no banco (função set_title_status):
+// sai das outras listas de status e entra na nova. Se qualquer etapa falhar, nada muda.
+async function setStatus(kind: StatusKind, ref: TitleRef, favorite = false) {
+  const { error } = await supabase.rpc('set_title_status', {
+    p_tmdb_id: ref.tmdbId,
+    p_media_type: ref.mediaType,
+    p_title: ref.title,
+    p_poster_path: ref.posterPath,
+    p_status: kind,
+    p_favorite: favorite,
+  });
+  if (error) throw error;
+}
+
 // Listas em que o título está (to_watch, watching, watched, favorites).
 // As consultas feitas no mesmo ciclo (ex.: todos os cards de uma página) viram uma só.
 type StatusRequest = {
@@ -106,6 +122,14 @@ async function flushStatusRequests() {
   pendingStatus = [];
   statusFlushScheduled = false;
 
+  try {
+    await resolveStatusBatch(batch);
+  } catch (error) {
+    batch.forEach((request) => request.reject(error));
+  }
+}
+
+async function resolveStatusBatch(batch: StatusRequest[]) {
   const ids = [...new Set(batch.map((request) => request.ref.tmdbId))];
   const { data, error } = await supabase
     .from('list_items')
@@ -157,11 +181,9 @@ export const removeFromToWatch = async (ref: TitleRef) => {
   notifyListsChanged();
 };
 
-// "Mark as watching": troca de "To watch" para "Watching" (delete antes do insert,
-// porque o banco não aceita o mesmo título em duas dessas listas ao mesmo tempo).
+// "Mark as watching": troca de "To watch" para "Watching" (atômico, ver setStatus).
 export const markWatching = async (ref: TitleRef) => {
-  await deleteItem('to_watch', ref);
-  await insertItem('watching', ref);
+  await setStatus('watching', ref);
   notifyListsChanged();
 };
 
@@ -172,9 +194,7 @@ export const removeFromWatching = async (ref: TitleRef) => {
 
 // "Mark as watched": sai de "To watch" ou "Watching" e entra em "Watched".
 export const markWatched = async (ref: TitleRef) => {
-  await deleteItem('to_watch', ref);
-  await deleteItem('watching', ref);
-  await insertItem('watched', ref);
+  await setStatus('watched', ref);
   notifyListsChanged();
 };
 
@@ -199,14 +219,12 @@ export const syncSeriesStatus = async (ref: TitleRef, info: SeriesProgressInfo) 
 
   const count = watched.size;
   const complete = info.airedTotal > 0 && count >= info.airedTotal;
-  const target: SystemKind | null =
+  const target: StatusKind | null =
     count === 0 ? (current ? 'to_watch' : null) : complete && info.ended ? 'watched' : 'watching';
 
   if (!target || target === current) return;
 
-  // Delete antes do insert: o banco não aceita o título em duas dessas listas ao mesmo tempo.
-  if (current) await deleteItem(current, ref);
-  await insertItem(target, ref);
+  await setStatus(target, ref);
   notifyListsChanged();
   window.dispatchEvent(
     new CustomEvent(TITLE_STATUS_EVENT, { detail: { tmdbId: ref.tmdbId, mediaType: ref.mediaType } }),
@@ -235,13 +253,10 @@ export const removeSeriesFromList = async (kind: SystemKind, ref: TitleRef) => {
   notifyListsChanged();
 };
 
-// "Mark as favorite": favorito exige "Watched". Se o título ainda estiver em "To watch",
-// ele passa para "Watched" antes de entrar em "Favorites".
-export const markFavorite = async (ref: TitleRef, status: Set<SystemKind>) => {
-  if (!status.has('watched')) {
-    await markWatched(ref);
-  }
-  await insertItem('favorites', ref);
+// "Mark as favorite": favorito exige "Watched". Se o título estiver em outra lista de status, ele passa
+// para "Watched" e entra em "Favorites" na mesma transação (se já estiver em "Watched", só favorita).
+export const markFavorite = async (ref: TitleRef) => {
+  await setStatus('watched', ref, true);
   notifyListsChanged();
 };
 

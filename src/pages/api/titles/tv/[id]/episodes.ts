@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { requireUser } from '../../../../../lib/auth/require-user';
 import { getAiredEpisodes } from '../../../../../lib/tmdb/episodes';
+import { TmdbError } from '../../../../../lib/tmdb/client';
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -19,7 +20,7 @@ export const GET: APIRoute = async ({ request, params }) => {
   try {
     return json(await getAiredEpisodes(id), 200, { 'cache-control': 'private, max-age=3600', vary: 'cookie' });
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith('TMDB 404')) {
+    if (error instanceof TmdbError && error.status === 404) {
       return json({ error: 'not_found' }, 404);
     }
     console.error(error);

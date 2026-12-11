@@ -57,12 +57,18 @@ export const GET: APIRoute = async ({ request, url }) => {
     return json({ error: 'upstream_error' }, 502);
   }
 
-  // Duração e gênero não vêm nas listagens: busca nos detalhes (cacheados). Se falhar, o card segue sem eles.
+  // Duração e gênero não vêm nas listagens: busca nos detalhes (cacheados).
+  // Se alguma busca falhar, o card segue sem esses dados, mas sem a lista de streamings (o cliente só guarda
+  // no cache local cards com `providers`) e a resposta não fica em cache: o erro não vira "sem dados" por horas.
+  let degraded = false;
   const enriched = await Promise.all(
     result.items.map(async (item) => {
       // Filtro "Just mine": descarta o título se nenhum dos streamings do usuário o oferece.
       if (providerBrands) {
-        const available = await getTitleStreamingProviders(item.mediaType, item.id).catch(() => []);
+        const available = await getTitleStreamingProviders(item.mediaType, item.id).catch(() => {
+          degraded = true;
+          return [];
+        });
         if (!available.some((provider) => providerBrands.has(provider.name))) return null;
       }
 
@@ -70,9 +76,11 @@ export const GET: APIRoute = async ({ request, url }) => {
 
       try {
         const details = await getTitleDetails(item.mediaType, item.id);
-        return { ...item, providers, runtime: details.runtime, genre: details.genres[0] ?? null, status: details.status, seasons: details.seasons, year: details.year, lastSeasonYear: details.lastSeasonYear };
+        if (!providers) degraded = true;
+        return { ...item, ...(providers ? { providers } : {}), runtime: details.runtime, genre: details.genres[0] ?? null, status: details.status, seasons: details.seasons, year: details.year, lastSeasonYear: details.lastSeasonYear };
       } catch {
-        return { ...item, providers, runtime: null, genre: null, status: '', seasons: 0, year: null, lastSeasonYear: null };
+        degraded = true;
+        return { ...item, runtime: null, genre: null, status: '', seasons: 0, year: null, lastSeasonYear: null };
       }
     }),
   );
@@ -80,5 +88,6 @@ export const GET: APIRoute = async ({ request, url }) => {
   const items = enriched.filter((item) => item !== null);
 
   // Catálogo muda devagar: o navegador reaproveita a resposta por 5 minutos (evita refazer tudo ao atualizar a página).
-  return json({ ...result, items }, 200, 'private, max-age=300');
+  // Resposta incompleta (falha parcial na TMDB) não é reaproveitada.
+  return json({ ...result, items }, 200, degraded ? 'no-store' : 'private, max-age=300');
 };

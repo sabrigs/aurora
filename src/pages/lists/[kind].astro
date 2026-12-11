@@ -105,7 +105,7 @@ const name = tr(`list.${kind}`);
 		let streamings: StreamingRow[] = [];
 
 		// Disponibilidade de cada título em streamings (cache por sessão de página).
-		const availability = new Map<string, Promise<Set<number>>>();
+		const availability = new Map<string, Promise<Set<string>>>();
 		const keyOf = (item: ListItem) => `${item.mediaType}:${item.tmdbId}`;
 
 		const brandsFor = (item: ListItem) => {
@@ -114,9 +114,16 @@ const name = tr(`list.${kind}`);
 				availability.set(
 					key,
 					apiFetch(`/api/titles/${item.mediaType}/${item.tmdbId}/providers`)
-						.then((response) => response.json() as Promise<{ brands: string[] }>)
+						.then((response) => {
+							if (!response.ok) throw new Error(`providers_${response.status}`);
+							return response.json() as Promise<{ brands: string[] }>;
+						})
 						.then((data) => new Set(data.brands))
-						.catch(() => new Set<number>()),
+						.catch(() => {
+							// Falha: não guarda o "vazio", para a próxima filtragem tentar de novo.
+							availability.delete(key);
+							return new Set<string>();
+						}),
 				);
 			}
 			return availability.get(key)!;

@@ -11,7 +11,6 @@ import { getRegionProviders, type StreamingProvider } from '../lib/streaming/ava
 // Se a API falhar, a lista fica vazia e o usuário ainda pode concluir.
 const providers: StreamingProvider[] = await getRegionProviders('movie').catch(() => []);
 const tr = serverT(Astro.locals);
-const logoBase = 'https://image.tmdb.org/t/p/w92';
 ---
 
 <Layout>
@@ -141,42 +140,22 @@ const logoBase = 'https://image.tmdb.org/t/p/w92';
 				.map((input) => providers.find((provider) => String(provider.id) === input.value))
 				.filter((provider): provider is (typeof providers)[number] => Boolean(provider));
 
-			const userId = session.user.id;
-			const { error: profileError } = await supabase
-				.from('profiles')
-				.update({ display_name: nameInput.value.trim(), onboarding_completed: true })
-				.eq('user_id', userId);
+			// Nome, streamings e conclusão do onboarding numa única transação (função complete_onboarding):
+			// ou grava tudo, ou nada muda e a pessoa pode tentar de novo.
+			const { error } = await supabase.rpc('complete_onboarding', {
+				p_display_name: nameInput.value.trim(),
+				p_streamings: selected.map((provider) => ({
+					id: provider.id,
+					name: provider.name,
+					logo_path: provider.logoPath,
+				})),
+			});
 
-			if (profileError) {
-				console.error(profileError);
+			if (error) {
+				console.error(error);
 				setSaving(false);
 				showError(t('onb.saveDetails'));
 				return;
-			}
-
-			const { error: deleteError } = await supabase.from('user_streamings').delete().eq('user_id', userId);
-			if (deleteError) {
-				console.error(deleteError);
-				setSaving(false);
-				showError(t('onb.saveStreamings'));
-				return;
-			}
-
-			if (selected.length > 0) {
-				const { error: insertError } = await supabase.from('user_streamings').insert(
-					selected.map((provider) => ({
-						user_id: userId,
-						provider_id: provider.id,
-						provider_name: provider.name,
-						logo_path: provider.logoPath,
-					})),
-				);
-				if (insertError) {
-					console.error(insertError);
-					setSaving(false);
-					showError(t('onb.saveStreamings'));
-					return;
-				}
 			}
 
 			window.location.replace('/');
