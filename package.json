@@ -17,7 +17,7 @@
     "verify": "npm run check && npm run test && npm run build"
   },
   "dependencies": {
-    "@astrojs/vercel": "^11.0.17",
+    "@astrojs/vercel": "^12.0.1",
     "@radix-ui/colors": "^3.0.0",
     "@supabase/supabase-js": "^2.118.0",
     "astro": "^7.4.2",
@@ -26,7 +26,8 @@
   "overrides": {
     "path-to-regexp": "6.3.0",
     "glob": "^14.0.2",
-    "minimatch": "^11.0.5"
+    "minimatch": "^11.0.5",
+    "tar": "^8.1.7"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

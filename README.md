@@ -46,3 +46,4 @@ As migrations ficam em `supabase/migrations`. **Aplique a migration nova no Supa
 - A CSP e os demais headers ficam em `vercel.json`. Scripts só de `'self'`: não adicione `<script>` inline.
 - Fontes (Inter e Source Serif 4) são baixadas no build pela API de fontes do Astro e servidas pelo próprio domínio.
 - A CSP nativa do Astro (hashes) não funciona com `<ClientRouter />`, por isso a política é por origem.
+- `overrides.tar` em `package.json` força o `tar` 8 (o `node-pre-gyp` do adapter da Vercel pede o 7, que tem vulnerabilidades). Só roda no build. Se um dia o adapter atualizar o `node-pre-gyp`, dá para remover o override.

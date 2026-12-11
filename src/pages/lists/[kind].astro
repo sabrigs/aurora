@@ -53,17 +53,18 @@ const name = tr(`list.${kind}`);
 	<script>
 		import { supabase } from '../../lib/supabase.js';
 		import { apiFetch } from '../../lib/api';
-		import { episodeKey, getWatchedEpisodes } from '../../lib/lists/progress';
+		import { getWatchedEpisodes } from '../../lib/lists/progress';
 		import { fetchAiredEpisodes } from '../../lib/lists/series-flows';
 		import { getListItems, type ListItem, type SystemKind } from '../../lib/lists/store';
 		import { getUserStreamings, type StreamingRow } from '../../lib/lists/streamings';
 		import { posterUrl } from '../../lib/tmdb/images';
 		import { backdropUrl, setCardBackdrop } from '../../lib/tmdb/card-image';
 		import { readCardSummary, writeCardSummary, type CardSummary } from '../../lib/tmdb/card-cache';
-		import { seriesStatusTag, setCardMeta, setCardProviders, setCardStatus, type SeriesStatusTag } from '../../lib/tmdb/format';
+		import { setCardMeta, setCardProviders, setCardStatus } from '../../lib/tmdb/format';
 		import { enableDragScroll } from '../../lib/ui/drag-scroll';
 		import { t } from '../../lib/i18n';
 		import { isReturningVisit, loadScreenState, onLeave, saveScreenState } from '../../lib/ui/navigation';
+		import { filterByBrands, filterByStatus, seriesProgress as computeSeriesProgress, toggle, type StatusTone } from '../../lib/lists/filters';
 		import { brandName } from '../../lib/streaming/canonical';
 		import { releaseGate } from '../../lib/auth/gate';
 
@@ -82,8 +83,6 @@ const name = tr(`list.${kind}`);
 		const emptyFilter = document.getElementById('empty-filter') as HTMLDivElement;
 		const chips = document.getElementById('chips') as HTMLDivElement;
 		enableDragScroll(chips);
-
-		type StatusTone = Exclude<SeriesStatusTag['tone'], 'canceled'>;
 
 		const STATUS_FILTERS: { tone: StatusTone; label: string }[] = [
 			{ tone: 'ongoing', label: t('status.ongoing') },
@@ -134,19 +133,14 @@ const name = tr(`list.${kind}`);
 			let result = items;
 
 			if (state.streamingBrands.length > 0) {
-				const selected = state.streamingBrands;
-				const matches = await Promise.all(result.map((item) => brandsFor(item)));
-				result = result.filter((_, index) => selected.some((brand) => matches[index].has(brand)));
+				const available = await Promise.all(result.map((item) => brandsFor(item)));
+				result = filterByBrands(result, available, state.streamingBrands);
 			}
 
 			// Situação da série (Ongoing, Ended): filmes e títulos sem situação ficam de fora.
 			if (state.statuses.length > 0) {
-				const selected = state.statuses;
 				const details = await Promise.all(result.map((item) => loadSummary(item)));
-				result = result.filter((item, index) => {
-					const tone = seriesStatusTag(item.mediaType, details[index]?.status)?.tone;
-					return tone !== undefined && (selected as string[]).includes(tone);
-				});
+				result = filterByStatus(result, details.map((detail) => detail?.status), state.statuses);
 			}
 
 			return result;
@@ -180,12 +174,12 @@ const name = tr(`list.${kind}`);
 		// Em "Watching", cada série mostra quantos episódios já viu e qual é o próximo.
 		const seriesProgress = async (item: ListItem) => {
 			const [aired, watched] = await Promise.all([fetchAiredEpisodes(item.tmdbId), getWatchedEpisodes(item.tmdbId)]);
-			const total = aired.episodes.length;
-			if (total === 0) return null;
-			const count = aired.episodes.filter((episode) => watched.has(episodeKey(episode))).length;
-			const next = aired.episodes.find((episode) => !watched.has(episodeKey(episode)));
-			const upNext = next ? t('list.next', { s: next.seasonNumber, e: next.episodeNumber }) : t('list.upToDate');
-			return t('list.progress', { done: count, total, next: upNext });
+			const progress = computeSeriesProgress(aired.episodes, watched);
+			if (!progress) return null;
+			const upNext = progress.next
+				? t('list.next', { s: progress.next.seasonNumber, e: progress.next.episodeNumber })
+				: t('list.upToDate');
+			return t('list.progress', { done: progress.done, total: progress.total, next: upNext });
 		};
 
 		const renderCard = (item: ListItem, index: number) => {
@@ -282,9 +276,6 @@ const name = tr(`list.${kind}`);
 			chips.replaceChildren(...streamingChips, ...(streamingChips.length > 0 ? [divider] : []), ...statusChips);
 			chips.hidden = false;
 		};
-
-		const toggle = <T,>(list: T[], value: T): T[] =>
-			list.includes(value) ? list.filter((entry) => entry !== value) : [...list, value];
 
 		const update = async () => {
 			renderChips();
