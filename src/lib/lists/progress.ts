@@ -1,4 +1,7 @@
 // Progresso de episódios no Supabase (tabela episode_progress; RLS garante que só o dono lê e altera).
+import { currentUserId } from '../auth/session';
+import { createTtlCache } from '../cache';
+import { EPISODES_CHANGED_EVENT } from '../events';
 import { supabase } from '../supabase.js';
 
 export interface EpisodeRef {
@@ -6,14 +9,11 @@ export interface EpisodeRef {
   episodeNumber: number;
 }
 
-export const EPISODES_CHANGED_EVENT = 'aurora:episodes-changed';
-
 // Chave de um episódio dentro do conjunto de assistidos: "temporada:episódio".
 export const episodeKey = (episode: EpisodeRef) => `${episode.seasonNumber}:${episode.episodeNumber}`;
 
 // Cache em memória por série, descartado sempre que o progresso muda.
-const CACHE_TTL_MS = 5 * 60 * 1000;
-const watchedCache = new Map<number, { value: Promise<Set<string>>; expires: number }>();
+const watchedCache = createTtlCache<number, Set<string>>({ ttlMs: 5 * 60 * 1000 });
 
 const PAGE_SIZE = 1000; // limite de linhas por consulta da API do Supabase
 const WRITE_CHUNK = 500;
@@ -25,15 +25,6 @@ const notifyChanged = (tmdbId: number) => {
 
 // Descarta o cache e avisa a tela quando o progresso mudou por fora deste módulo (ex.: função do banco).
 export const invalidateWatchedCache = (tmdbId: number) => notifyChanged(tmdbId);
-
-async function currentUserId(): Promise<string> {
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user.id;
-  if (!userId) {
-    throw new Error('not_authenticated');
-  }
-  return userId;
-}
 
 async function fetchWatched(tmdbId: number): Promise<Set<string>> {
   const watched = new Set<string>();
@@ -57,18 +48,8 @@ async function fetchWatched(tmdbId: number): Promise<Set<string>> {
 }
 
 // Episódios assistidos da série, como conjunto de chaves (ver episodeKey).
-export function getWatchedEpisodes(tmdbId: number): Promise<Set<string>> {
-  const cached = watchedCache.get(tmdbId);
-  if (cached && cached.expires > Date.now()) {
-    return cached.value;
-  }
-
-  const value = fetchWatched(tmdbId);
-  watchedCache.set(tmdbId, { value, expires: Date.now() + CACHE_TTL_MS });
-  // Falha não fica em cache: a próxima chamada tenta de novo.
-  value.catch(() => watchedCache.delete(tmdbId));
-  return value;
-}
+export const getWatchedEpisodes = (tmdbId: number): Promise<Set<string>> =>
+  watchedCache.get(tmdbId, () => fetchWatched(tmdbId));
 
 const chunks = <T>(items: T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, index) => items.slice(index * size, (index + 1) * size));

@@ -34,20 +34,20 @@ export interface BrandedProvider {
 }
 
 // Agrupa providers pela marca, mantendo um por marca: o que tem o nome da própria marca,
-// ou, se não houver, o de maior prioridade.
+// ou, se não houver, o de maior prioridade (menor número).
 export function groupByBrand<T extends BrandedProvider>(providers: T[]): T[] {
-  const groups = new Map<string, T>();
+  // `own` guarda se o vencedor atual tem o nome da marca (o nome dele é trocado pela marca, então não dá para reler depois).
+  const groups = new Map<string, { provider: T; own: boolean }>();
 
   for (const provider of providers) {
     const brand = brandName(provider.name);
+    const own = provider.name.trim().toLowerCase() === brand.toLowerCase();
     const current = groups.get(brand);
-    const isOwnName = provider.name.trim().toLowerCase() === brand.toLowerCase();
-    const currentIsOwnName = current !== undefined && current.name.trim().toLowerCase() === brand.toLowerCase();
 
-    if (!current || (isOwnName && !currentIsOwnName) || (isOwnName === currentIsOwnName && provider.displayPriority < current.displayPriority)) {
-      groups.set(brand, { ...provider, name: brand });
+    if (!current || (own && !current.own) || (own === current.own && provider.displayPriority < current.provider.displayPriority)) {
+      groups.set(brand, { provider: { ...provider, name: brand }, own });
     }
   }
 
-  return [...groups.values()].sort((a, b) => a.displayPriority - b.displayPriority);
+  return [...groups.values()].map((group) => group.provider).sort((a, b) => a.displayPriority - b.displayPriority);
 }

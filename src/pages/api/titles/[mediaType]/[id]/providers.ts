@@ -1,30 +1,13 @@
-import type { APIRoute } from 'astro';
-import { requireUser } from '../../../../../lib/auth/require-user';
+import { json, NO_STORE, privateCache } from '../../../../../lib/api/response';
+import { authedRoute, parseTitleParams } from '../../../../../lib/api/route';
 import { getTitleStreamingProviders } from '../../../../../lib/streaming/availability';
-import type { MediaType } from '../../../../../lib/tmdb/client';
 
 // Marcas de streaming onde o título está disponível (usado pelo filtro de streaming das listas).
-export const GET: APIRoute = async ({ request, params }) => {
-  const denied = await requireUser(request);
-  if (denied) return denied;
+// Erro da TMDB não pode virar "sem streamings" em cache: o authedRoute responde 502, sem cache, e o cliente tenta de novo.
+export const GET = authedRoute(async ({ params }) => {
+  const title = parseTitleParams(params);
+  if (!title) return json({ error: 'invalid_title' }, 400, NO_STORE);
 
-  const mediaType = params.mediaType;
-  const id = Number(params.id);
-
-  if ((mediaType !== 'movie' && mediaType !== 'tv') || !Number.isInteger(id)) {
-    return new Response(JSON.stringify({ error: 'invalid_title' }), {
-      status: 400,
-      headers: { 'content-type': 'application/json' },
-    });
-  }
-
-  const providers = await getTitleStreamingProviders(mediaType as MediaType, id).catch(() => []);
-
-  return new Response(JSON.stringify({ brands: providers.map((provider) => provider.name) }), {
-    headers: {
-      'content-type': 'application/json',
-      'cache-control': 'private, max-age=3600',
-      vary: 'cookie',
-    },
-  });
-};
+  const providers = await getTitleStreamingProviders(title.mediaType, title.id);
+  return json({ brands: providers.map((provider) => provider.name) }, 200, privateCache(3600));
+});

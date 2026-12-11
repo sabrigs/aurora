@@ -1,5 +1,7 @@
 // Filtros da busca/Explore (botão de filtro ao lado da busca, na navbar). O estado vive aqui para que
 // a navbar, que persiste entre telas, e o feed da Home usem os mesmos valores.
+import { FILTERS_EVENT } from '../events';
+
 export type Category = 'all' | 'movie' | 'tv';
 export type StreamingScope = 'all' | 'mine';
 
@@ -9,8 +11,6 @@ export interface ExploreFilters {
   category: Category;
   streamings: StreamingScope;
 }
-
-export const FILTERS_EVENT = 'aurora:filters';
 
 export const DEFAULT_FILTERS: ExploreFilters = { hideListed: true, category: 'all', streamings: 'all' };
 

@@ -1,5 +1,16 @@
 import { logoUrl } from './images';
-import { currentLang, t, type Lang } from '../i18n';
+import { currentLang, localeOf, t, type Lang } from '../i18n';
+import type { CardProvider } from '../types';
+
+// Data curta no idioma da interface ("Oct 29, 2026" / "29 de out. de 2026"). Recebe AAAA-MM-DD e não depende do
+// fuso do aparelho: a data é a do calendário, sem hora.
+export const formatDate = (date: string, lang: Lang = currentLang()) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString(localeOf(lang), {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 
 // Texto das informações dos cards: Movie, 2024, 2h 15min / Action, ★ 7.5.
 export const formatRuntime = (minutes: number | null | undefined) => {
@@ -104,16 +115,11 @@ export const providerPillWidth = (count: number) => {
   return circles === 0 ? 0 : 16 + 24 + (circles - 1) * 16;
 };
 
-export interface CardProviderLogo {
-  name: string;
-  logoPath: string | null;
-}
-
 // No máximo 3 logos; se houver mais streamings, entra um círculo com "+" no lugar do resto.
 export const MAX_PROVIDER_LOGOS = 3;
 
 // Preenche a pílula de logos de streaming do card (.title-card__providers); sem streamings, fica escondida.
-export const setCardProviders = (element: HTMLElement, providers: CardProviderLogo[] | null | undefined) => {
+export const setCardProviders = (element: HTMLElement, providers: CardProvider[] | null | undefined) => {
   const list = providers ?? [];
   element.hidden = list.length === 0;
   const card = element.closest<HTMLElement>('.title-card');

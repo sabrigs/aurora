@@ -1,6 +1,7 @@
 // Cards de lista (Home e My lists): proteção da rota e preenchimento com os dados do usuário.
 import { supabase } from '../supabase.js';
-import { getListSummaries, LISTS_CHANGED_EVENT, peekListSummaries, type ListSummary } from './store';
+import { LISTS_CHANGED_EVENT } from '../events';
+import { getListSummaries, peekListSummaries, type ListSummary } from './store';
 import { posterUrl } from '../tmdb/images';
 import { releaseGate, rememberOnboarded } from '../auth/gate';
 import { apiFetch } from '../api';

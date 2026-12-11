@@ -10,7 +10,7 @@ import Layout from '../../layouts/Layout.astro';
     <script>
       import { supabase } from '../../lib/supabase.js';
 
-      const message = document.querySelector('#message');
+      const message = document.querySelector<HTMLElement>('#message')!;
 
       async function confirmLogin() {
         const { data, error } = await supabase.auth.getSession();

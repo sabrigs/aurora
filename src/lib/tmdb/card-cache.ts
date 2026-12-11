@@ -1,5 +1,6 @@
 import { currentLang } from '../i18n';
 import { currentRegion } from '../region';
+import type { CardProvider } from '../types';
 
 // Cache local (localStorage) dos dados dos cards: backdrop, nota, duração, anos etc. Esses dados mudam
 // pouco, então as telas pintam o card na hora, sem esperar a API, e só buscam o que falta.
@@ -16,7 +17,7 @@ export interface CardSummary {
   year: number | null;
   lastSeasonYear: number | null;
   // Streamings do título no país da pessoa (até 4).
-  providers: { name: string; logoPath: string | null }[];
+  providers: CardProvider[];
 }
 
 // Idioma e país entram na chave: título, pôster e gênero mudam com o idioma; os streamings, com o país.
@@ -43,6 +44,8 @@ export function readCardSummary(mediaType: string, id: number): CardSummary | nu
 }
 
 export function writeCardSummary(mediaType: string, id: number, summary: CardSummary) {
+  // Resposta sem a lista de streamings é incompleta (a TMDB falhou): não guarda, para buscar de novo depois.
+  if (!Array.isArray(summary.providers)) return;
   try {
     localStorage.setItem(keyFor(mediaType, id), JSON.stringify({ at: Date.now(), summary }));
   } catch {

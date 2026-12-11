@@ -47,9 +47,11 @@ const tr = serverT(Astro.locals);
 		import { writeCardSummary } from '../../lib/tmdb/card-cache';
 		import { setCardMeta, setCardProviders, setCardStatus } from '../../lib/tmdb/format';
 		import { setSearchOpen, setSearchQuery } from '../../lib/ui/search';
-		import { filtersEqual, FILTERS_EVENT, getFilters, setFilters } from '../../lib/ui/explore-filters';
+		import { FILTERS_EVENT, SEARCH_EVENT } from '../../lib/events';
+		import { filtersEqual, getFilters, setFilters } from '../../lib/ui/explore-filters';
 		import type { ExploreFilters } from '../../lib/ui/explore-filters';
-		import { getListedTitleKeys, getUserStreamings } from '../../lib/lists/store';
+		import { getListedTitleKeys } from '../../lib/lists/store';
+		import { getUserStreamings } from '../../lib/lists/streamings';
 		import { brandName } from '../../lib/streaming/canonical';
 		import { currentLang, t } from '../../lib/i18n';
 		import { currentRegion } from '../../lib/region';
@@ -333,8 +335,8 @@ const tr = serverT(Astro.locals);
 			const { query, immediate } = (event as CustomEvent<{ query: string; immediate?: boolean }>).detail;
 			scheduleSearch(query, immediate);
 		};
-		document.addEventListener('aurora:search', onHeaderSearch);
-		removeHeaderSearch = () => document.removeEventListener('aurora:search', onHeaderSearch);
+		document.addEventListener(SEARCH_EVENT, onHeaderSearch);
+		removeHeaderSearch = () => document.removeEventListener(SEARCH_EVENT, onHeaderSearch);
 
 		// Busca vinda de outra tela (/?q=termo).
 		const initialQuery = new URLSearchParams(window.location.search).get('q')?.trim();

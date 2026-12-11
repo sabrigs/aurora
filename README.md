@@ -1,46 +1,48 @@
-# Astro Starter Kit: Basics
+# Aurora
+
+Catálogo de filmes e séries: explorar, montar listas (To watch, Watching, Watched, Favorites) e ver onde assistir na sua região.
+
+Astro (SSR na Vercel) + Supabase (auth, listas, RLS) + TMDB (catálogo e streamings).
+
+## Rodando
+
+Precisa de Node 22+ e de um `.env.local` com:
+
+| Variável | Para quê |
+| --- | --- |
+| `TMDB_READ_TOKEN` | Token de leitura da TMDB (só no servidor) |
+| `PUBLIC_SUPABASE_URL` | URL do projeto Supabase |
+| `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Chave publicável do Supabase |
+| `PUBLIC_DEV_EMAIL` / `PUBLIC_DEV_PASSWORD` | Opcional: login automático **só em `astro dev`** |
 
 ```sh
-npm create astro@latest -- --template basics
+npm install
+npm run dev
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+## Comandos
 
-## 🚀 Project Structure
+| Comando | O que faz |
+| --- | --- |
+| `npm run check` | Checagem de tipos (`astro check`) |
+| `npm test` | Testes unitários (Vitest) |
+| `npm run verify` | Tipos + testes + build, igual ao CI |
+| `npm run build` | Build de produção |
 
-Inside of your Astro project, you'll see the following folders and files:
+## Banco de dados
 
-```text
-/
-├── public/
-│   └── favicon.svg
-├── src
-│   ├── assets
-│   │   └── astro.svg
-│   ├── components
-│   │   └── Welcome.astro
-│   ├── layouts
-│   │   └── Layout.astro
-│   └── pages
-│       └── index.astro
-└── package.json
-```
+As migrations ficam em `supabase/migrations`. **Aplique a migration nova no Supabase antes de publicar** uma versão que dependa dela (as escritas de status usam as funções `set_title_status` e `complete_onboarding`).
 
-To learn more about the folder structure of an Astro project, refer to [our guide on project structure](https://docs.astro.build/en/basics/project-structure/).
+## Estrutura
 
-## 🧞 Commands
+- `src/pages/api/**`: rotas autenticadas (`authedRoute` em `src/lib/api/route.ts`).
+- `src/lib/tmdb`: cliente da TMDB (cache em memória, timeout) e formatação.
+- `src/lib/lists`: listas do usuário. Regras puras em `rules.ts` (testadas); acesso ao Supabase em `store.ts`.
+- `src/lib/events.ts`: nomes dos eventos entre telas.
+- `public/guard.js`: proteção de rota antes da primeira pintura (arquivo próprio para a CSP não precisar de `unsafe-inline` em scripts).
 
-All commands are run from the root of the project, from a terminal:
+## Segurança
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+- A CSP e os demais headers ficam em `vercel.json`. Scripts só de `'self'`: não adicione `<script>` inline.
+- Fontes (Inter e Source Serif 4) são baixadas no build pela API de fontes do Astro e servidas pelo próprio domínio.
+- A CSP nativa do Astro (hashes) não funciona com `<ClientRouter />`, por isso a política é por origem.

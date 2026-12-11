@@ -76,8 +76,8 @@ const toCss = (selector: string, tokens: Record<string, string>) =>
 
 // Fontes: Source Serif 4 para títulos e Inter para o corpo (Google Fonts, carregadas no Layout).
 const fontTokens = {
-  '--font-serif': "'Source Serif 4', Georgia, serif",
-  '--font-sans': "'Inter', system-ui, -apple-system, sans-serif",
+  '--font-serif': 'var(--font-source-serif)',
+  '--font-sans': 'var(--font-inter)',
 };
 
 // CSS completo dos tokens (a plataforma é só dark).

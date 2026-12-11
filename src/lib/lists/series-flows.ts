@@ -1,8 +1,9 @@
 // Fluxos de série no dropdown de status que precisam de confirmação, porque mexem no progresso dos episódios:
 // marcar a série como assistida (todos os episódios entram como assistidos) e removê-la de uma lista (o progresso é apagado).
 import { apiFetch } from '../api';
+import { createTtlCache } from '../cache';
 import { confirmDialog } from '../ui/confirm';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 import { episodeKey, getWatchedEpisodes, type EpisodeRef } from './progress';
 import {
   markFavorite,
@@ -19,21 +20,14 @@ interface AiredResponse {
 }
 
 // Episódios lançados, buscados uma vez por série (a rota percorre todas as temporadas).
-const airedCache = new Map<number, Promise<AiredResponse>>();
+const airedCache = createTtlCache<number, AiredResponse>({ ttlMs: 30 * 60 * 1000 });
 
-export function fetchAiredEpisodes(tmdbId: number): Promise<AiredResponse> {
-  let cached = airedCache.get(tmdbId);
-  if (!cached) {
-    cached = apiFetch(`/api/titles/tv/${tmdbId}/episodes`)
-      .then((response) => {
-        if (!response.ok) throw new Error(`episodes_${response.status}`);
-        return response.json() as Promise<{ episodes: { seasonNumber: number; episodeNumber: number }[]; ended: boolean }>;
-      });
-    airedCache.set(tmdbId, cached);
-    cached.catch(() => airedCache.delete(tmdbId));
-  }
-  return cached;
-}
+export const fetchAiredEpisodes = (tmdbId: number): Promise<AiredResponse> =>
+  airedCache.get(tmdbId, async () => {
+    const response = await apiFetch(`/api/titles/tv/${tmdbId}/episodes`);
+    if (!response.ok) throw new Error(`episodes_${response.status}`);
+    return (await response.json()) as AiredResponse;
+  });
 
 const em = (text: string) => {
   const element = document.createElement('em');
@@ -41,7 +35,7 @@ const em = (text: string) => {
   return element;
 };
 
-const LIST_KEYS: Partial<Record<SystemKind, string>> = { watching: 'list.watching', watched: 'list.watched' };
+const LIST_KEYS: Partial<Record<SystemKind, MessageKey>> = { watching: 'list.watching', watched: 'list.watched' };
 
 // Mostra o diálogo de confirmação e marca a série inteira. Devolve true se a série acabou em "Watched".
 async function confirmMarkWatched(ref: TitleRef, closeMenu: () => void): Promise<boolean> {
@@ -112,7 +106,7 @@ export const SERIES_INTERCEPTS: Record<string, SeriesIntercept> = {
     if (status.has('watched')) return false;
     if (await confirmMarkWatched(ref, closeMenu)) {
       // A série já está em "Watched": só falta entrar em "Favorites".
-      await markFavorite(ref, new Set<SystemKind>(['watched']));
+      await markFavorite(ref);
     }
     return true;
   },

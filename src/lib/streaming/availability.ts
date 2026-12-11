@@ -3,6 +3,7 @@
 import { tmdbFetch, type MediaType } from '../tmdb/client';
 import { groupByBrand } from './canonical';
 import { requestRegion } from '../i18n/request-context';
+import type { CardProvider } from '../types';
 
 export interface StreamingProvider {
   id: number;
@@ -33,7 +34,7 @@ const toProvider = (raw: RawProvider, region?: string): StreamingProvider => ({
   name: raw.provider_name,
   logoPath: raw.logo_path,
   // Na lista de um país vale a prioridade daquele país.
-  displayPriority: (region && raw.display_priorities?.[region]) ?? raw.display_priority,
+  displayPriority: (region ? raw.display_priorities?.[region] : undefined) ?? raw.display_priority,
 });
 
 // Streamings oferecidos no onboarding e no menu "My streamings". Os nomes são os da TMDB.
@@ -78,21 +79,18 @@ export async function getTitleStreamingProviders(
   const data = await tmdbFetch<TitleProvidersResponse>(`/${mediaType}/${id}/watch/providers`);
   const inRegion = data.results[requestRegion()]?.flatrate ?? [];
 
-  return groupByBrand(inRegion.map(toProvider));
+  return groupByBrand(inRegion.map((raw) => toProvider(raw)));
 }
 
 // Streamings (marca + logo) em que o título está no país da pessoa, para os cards. Traz até 4: os 3 primeiros
-// viram logos e o 4º só indica que há mais ("+"). Sem dados ou com erro, devolve lista vazia.
-export interface CardProvider {
-  name: string;
-  logoPath: string | null;
-}
-
-export async function getCardProviders(mediaType: MediaType, id: number): Promise<CardProvider[]> {
+// viram logos e o 4º só indica que há mais ("+"). Sem streamings, devolve lista vazia; se a TMDB falhar,
+// devolve null: quem chama precisa distinguir "não há streamings" de "não consegui saber" para não guardar
+// em cache um resultado que na verdade é um erro.
+export async function getCardProviders(mediaType: MediaType, id: number): Promise<CardProvider[] | null> {
   try {
     const providers = await getTitleStreamingProviders(mediaType, id);
     return providers.slice(0, 4).map(({ name, logoPath }) => ({ name, logoPath }));
   } catch {
-    return [];
+    return null;
   }
 }
