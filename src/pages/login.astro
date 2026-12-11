@@ -3,15 +3,14 @@ import Layout from '../layouts/Layout.astro';
 import Button from '../components/ui/Button.astro';
 import InputField from '../components/ui/InputField.astro';
 import { serverT } from '../lib/i18n';
+import { imageUrl } from '../lib/tmdb/images';
 import { getRandomBackdrop } from '../lib/tmdb/titles';
 
 // Backdrop aleatório da TMDB; sem token ou com erro, usa a imagem estática.
 const tr = serverT(Astro.locals);
 const FALLBACK_BACKDROP = '/background.webp';
 const backdropPath = await getRandomBackdrop().catch(() => null);
-const backdrop = backdropPath
-	? `https://image.tmdb.org/t/p/w1280${backdropPath}`
-	: FALLBACK_BACKDROP;
+const backdrop = imageUrl(backdropPath, 'w1280') ?? FALLBACK_BACKDROP;
 ---
 
 <Layout>

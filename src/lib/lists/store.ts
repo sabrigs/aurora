@@ -1,12 +1,14 @@
 // Acesso às listas do usuário no Supabase (RLS garante que só o dono lê e altera).
 // As regras entre listas também são validadas no banco pelo trigger `list_items_enforce_rules`.
+import { currentUserId } from '../auth/session';
+import { createTtlCache } from '../cache';
+import { LISTS_CHANGED_EVENT, TITLE_STATUS_EVENT } from '../events';
 import { supabase } from '../supabase.js';
+import type { MediaType, StatusKind, SystemKind } from '../types';
+import { currentStatus, seriesTargetStatus } from './rules';
 import { clearSeriesProgress, getWatchedEpisodes, invalidateWatchedCache, type EpisodeRef } from './progress';
 
-export type SystemKind = 'to_watch' | 'watching' | 'watched' | 'favorites';
-// Listas de status: um título fica em no máximo uma delas.
-export type StatusKind = Exclude<SystemKind, 'favorites'>;
-export type MediaType = 'movie' | 'tv';
+export type { MediaType, StatusKind, SystemKind };
 
 export interface TitleRef {
   tmdbId: number;
@@ -21,43 +23,23 @@ export interface ListSummary {
   recent: { tmdbId: number; mediaType: MediaType; title: string; posterPath: string | null }[];
 }
 
-export interface StreamingRow {
-  providerId: number;
-  providerName: string;
-  logoPath: string | null;
-}
-
-export const LISTS_CHANGED_EVENT = 'aurora:lists-changed';
-// Disparado quando o status de uma série muda pelo progresso dos episódios (detail: { tmdbId, mediaType }).
-export const TITLE_STATUS_EVENT = 'aurora:title-status-changed';
-
 // Cache em memória das listas. Vale durante a sessão da aba (a navegação não recarrega o JS),
 // e é descartado sempre que uma lista muda.
 const CACHE_TTL_MS = 5 * 60 * 1000;
-let summaryCache: { value: Promise<ListSummary[]>; expires: number; resolved?: ListSummary[] } | null = null;
-const itemsCache = new Map<SystemKind, { value: Promise<ListItem[]>; expires: number }>();
-
-let listedCache: { value: Promise<Set<string>>; expires: number } | null = null;
+const summaryCache = createTtlCache<'all', ListSummary[]>({ ttlMs: CACHE_TTL_MS });
+const itemsCache = createTtlCache<SystemKind, ListItem[]>({ ttlMs: CACHE_TTL_MS });
+const listedCache = createTtlCache<'all', Set<string>>({ ttlMs: CACHE_TTL_MS });
 
 const invalidateListCache = () => {
-  summaryCache = null;
+  summaryCache.clear();
   itemsCache.clear();
-  listedCache = null;
+  listedCache.clear();
 };
 
 const notifyListsChanged = () => {
   invalidateListCache();
   window.dispatchEvent(new Event(LISTS_CHANGED_EVENT));
 };
-
-async function currentUserId(): Promise<string> {
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user.id;
-  if (!userId) {
-    throw new Error('not_authenticated');
-  }
-  return userId;
-}
 
 async function listIdFor(kind: SystemKind): Promise<string> {
   const { data, error } = await supabase.from('lists').select('id').eq('kind', kind).single();
@@ -210,19 +192,11 @@ export interface SeriesProgressInfo {
   ended: boolean;
 }
 
-// Status da série a partir do progresso dos episódios:
-// nenhum marcado → "To watch"; alguns → "Watching"; todos os lançados → "Watched" se a série
-// terminou, ou "Watching" (em dia) se ainda está no ar. Série fora das listas só entra ao marcar o primeiro episódio.
+// Move a série para o status que o progresso dos episódios indica (regra em rules.ts: seriesTargetStatus).
 export const syncSeriesStatus = async (ref: TitleRef, info: SeriesProgressInfo) => {
   const [watched, status] = await Promise.all([getWatchedEpisodes(ref.tmdbId), getTitleStatus(ref)]);
-  const current = (['to_watch', 'watching', 'watched'] as const).find((kind) => status.has(kind)) ?? null;
-
-  const count = watched.size;
-  const complete = info.airedTotal > 0 && count >= info.airedTotal;
-  const target: StatusKind | null =
-    count === 0 ? (current ? 'to_watch' : null) : complete && info.ended ? 'watched' : 'watching';
-
-  if (!target || target === current) return;
+  const target = seriesTargetStatus({ watchedCount: watched.size, ...info }, currentStatus(status));
+  if (!target) return;
 
   await setStatus(target, ref);
   notifyListsChanged();
@@ -266,29 +240,10 @@ export const removeFromFavorites = async (ref: TitleRef) => {
 };
 
 // Resumo para a Home: contador e últimos 4 títulos adicionados de cada lista de sistema.
-export function getListSummaries(): Promise<ListSummary[]> {
-  if (summaryCache && summaryCache.expires > Date.now()) {
-    return summaryCache.value;
-  }
-
-  const value = fetchListSummaries();
-  const entry = { value, expires: Date.now() + CACHE_TTL_MS, resolved: undefined as ListSummary[] | undefined };
-  summaryCache = entry;
-  void value.then((summaries) => {
-    entry.resolved = summaries;
-  }, () => {});
-  // Falha não fica em cache: a próxima visita tenta de novo.
-  value.catch(() => {
-    summaryCache = null;
-  });
-  return value;
-}
+export const getListSummaries = (): Promise<ListSummary[]> => summaryCache.get('all', fetchListSummaries);
 
 // Resumo já em cache (resposta pronta), para pintar os cards na hora, sem skeleton.
-export function peekListSummaries(): ListSummary[] | null {
-  if (summaryCache?.resolved && summaryCache.expires > Date.now()) return summaryCache.resolved;
-  return null;
-}
+export const peekListSummaries = (): ListSummary[] | null => summaryCache.peek('all') ?? null;
 
 async function fetchListSummaries(): Promise<ListSummary[]> {
   const { data, error } = await supabase
@@ -333,16 +288,7 @@ async function fetchListSummaries(): Promise<ListSummary[]> {
 
 // Títulos que estão em qualquer lista do usuário, como "movie:123" / "tv:456".
 // Usado para esconder da busca o que já foi adicionado.
-export function getListedTitleKeys(): Promise<Set<string>> {
-  if (listedCache && listedCache.expires > Date.now()) return listedCache.value;
-
-  const value = fetchListedTitleKeys();
-  listedCache = { value, expires: Date.now() + CACHE_TTL_MS };
-  value.catch(() => {
-    listedCache = null;
-  });
-  return value;
-}
+export const getListedTitleKeys = (): Promise<Set<string>> => listedCache.get('all', fetchListedTitleKeys);
 
 async function fetchListedTitleKeys(): Promise<Set<string>> {
   const keys = new Set<string>();
@@ -363,37 +309,6 @@ async function fetchListedTitleKeys(): Promise<Set<string>> {
   return keys;
 }
 
-// Streamings do usuário (tabela user_streamings).
-export async function getUserStreamings(): Promise<StreamingRow[]> {
-  const { data, error } = await supabase
-    .from('user_streamings')
-    .select('provider_id, provider_name, logo_path')
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-
-  return (data ?? []).map((row: { provider_id: number; provider_name: string; logo_path: string | null }) => ({
-    providerId: row.provider_id,
-    providerName: row.provider_name,
-    logoPath: row.logo_path,
-  }));
-}
-
-export async function addStreaming(provider: { id: number; name: string; logoPath: string | null }) {
-  const userId = await currentUserId();
-  const { error } = await supabase.from('user_streamings').insert({
-    user_id: userId,
-    provider_id: provider.id,
-    provider_name: provider.name,
-    logo_path: provider.logoPath,
-  });
-  if (error) throw error;
-}
-
-export async function removeStreaming(providerId: number) {
-  const { error } = await supabase.from('user_streamings').delete().eq('provider_id', providerId);
-  if (error) throw error;
-}
-
 export interface ListItem {
   tmdbId: number;
   mediaType: MediaType;
@@ -403,17 +318,7 @@ export interface ListItem {
 }
 
 // Itens de uma lista de sistema, do mais recente para o mais antigo.
-export function getListItems(kind: SystemKind): Promise<ListItem[]> {
-  const cached = itemsCache.get(kind);
-  if (cached && cached.expires > Date.now()) {
-    return cached.value;
-  }
-
-  const value = fetchListItems(kind);
-  itemsCache.set(kind, { value, expires: Date.now() + CACHE_TTL_MS });
-  value.catch(() => itemsCache.delete(kind));
-  return value;
-}
+export const getListItems = (kind: SystemKind): Promise<ListItem[]> => itemsCache.get(kind, () => fetchListItems(kind));
 
 async function fetchListItems(kind: SystemKind): Promise<ListItem[]> {
   const listId = await listIdFor(kind);

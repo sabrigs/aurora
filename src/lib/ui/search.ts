@@ -1,6 +1,8 @@
 // Estado da busca global (campo na navbar). Dois atributos no <html> guiam o CSS:
 // - data-search-open: barra de busca aberta (mobile, aberta pela tab Search);
 // - data-search="on": em modo busca, a Home esconde listas e abas e mostra só o resultado.
+import { SEARCH_EVENT } from '../events';
+
 const root = document.documentElement;
 
 export const headerSearchInput = () =>
@@ -26,7 +28,7 @@ export const setSearchQuery = (query: string) => {
 };
 
 export const announceSearch = (query: string, immediate = false) =>
-  document.dispatchEvent(new CustomEvent('aurora:search', { detail: { query, immediate } }));
+  document.dispatchEvent(new CustomEvent(SEARCH_EVENT, { detail: { query, immediate } }));
 
 // X da busca: limpa o texto, fecha a barra e devolve a Home ao normal.
 export const clearSearch = () => {

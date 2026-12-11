@@ -1,11 +1,8 @@
-import type { APIRoute } from 'astro';
-import { requireUser } from '../../lib/auth/require-user';
+import { json as respond, NO_STORE } from '../../lib/api/response';
+import { authedRoute } from '../../lib/api/route';
+import { isRegion } from '../../lib/region';
 
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers },
-  });
+const json = (body: unknown, status = 200) => respond(body, status, NO_STORE);
 
 // Sem resposta do Nominatim em 5s, a chamada falha (a tela segue com o país padrão ou o último salvo).
 const LOOKUP_TIMEOUT_MS = 5000;
@@ -19,10 +16,7 @@ const countryByCell = new Map<string, { region: string; expires: number }>();
 // Converte a coordenada do navegador em código de país (ex.: BR). Decide os streamings, cinemas e datas
 // do país da pessoa (ver lib/region/locate.ts).
 // Usa o serviço público do OpenStreetMap (Nominatim), que recebe as coordenadas (arredondadas).
-export const GET: APIRoute = async ({ request, url }) => {
-  const denied = await requireUser(request);
-  if (denied) return denied;
-
+export const GET = authedRoute(async ({ url }) => {
   // Number('') é 0: coordenada ausente não pode virar "0,0" (meio do oceano).
   const rawLat = url.searchParams.get('lat');
   const rawLng = url.searchParams.get('lng');
@@ -44,23 +38,18 @@ export const GET: APIRoute = async ({ request, url }) => {
   reverse.searchParams.set('lat', lat.toFixed(1));
   reverse.searchParams.set('lon', lng.toFixed(1));
 
-  try {
-    const response = await fetch(reverse, {
-      headers: { 'User-Agent': 'Aurora/0.0.1 (internal app)', Accept: 'application/json' },
-      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
-    });
-    if (!response.ok) throw new Error(`Nominatim ${response.status}`);
+  const response = await fetch(reverse, {
+    headers: { 'User-Agent': 'Aurora/0.0.1 (internal app)', Accept: 'application/json' },
+    signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`Nominatim ${response.status}`);
 
-    const data = (await response.json()) as { address?: { country_code?: string } };
-    const region = data.address?.country_code?.toUpperCase() ?? null;
-    // Só aceita um código de país de 2 letras: o valor vira cookie e parâmetro da TMDB.
-    if (!region || !/^[A-Z]{2}$/.test(region)) return json({ region: null }, 404);
+  const data = (await response.json()) as { address?: { country_code?: string } };
+  const region = data.address?.country_code?.toUpperCase() ?? null;
+  // Só aceita um código de país de 2 letras: o valor vira cookie e parâmetro da TMDB.
+  if (!isRegion(region)) return json({ region: null }, 404);
 
-    if (countryByCell.size >= CACHE_MAX_ENTRIES) countryByCell.delete(countryByCell.keys().next().value as string);
-    countryByCell.set(cell, { region, expires: Date.now() + CACHE_TTL_MS });
-    return json({ region });
-  } catch (error) {
-    console.error(error);
-    return json({ error: 'upstream_error' }, 502);
-  }
-};
+  if (countryByCell.size >= CACHE_MAX_ENTRIES) countryByCell.delete(countryByCell.keys().next().value as string);
+  countryByCell.set(cell, { region, expires: Date.now() + CACHE_TTL_MS });
+  return json({ region });
+});

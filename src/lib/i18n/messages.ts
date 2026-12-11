@@ -1,6 +1,6 @@
 // Textos da interface. Inglês é o padrão e a base: chave sem tradução em outro idioma cai no inglês.
 // Nomes de títulos, sinopses, pôsteres e gêneros NÃO ficam aqui: vêm traduzidos da API da TMDB, quando existem.
-const en: Record<string, string> = {
+const en = {
   // Navegação
   'nav.home': 'Home',
   'nav.myLists': 'My lists',
@@ -182,9 +182,13 @@ const en: Record<string, string> = {
   'changelog.kind.New': 'New',
   'changelog.kind.Improved': 'Improved',
   'changelog.kind.Fixed': 'Fixed',
-};
+} as const;
 
-const ptBR: Record<string, string> = {
+// Chave de texto da interface: erro de digitação em `t('...')` vira erro de compilação.
+export type MessageKey = keyof typeof en;
+
+// `satisfies` exige que o português tenha todas as chaves do inglês (e nenhuma a mais).
+const ptBR = {
   'nav.home': 'Início',
   'nav.myLists': 'Minhas listas',
   'nav.search': 'Buscar',
@@ -354,6 +358,6 @@ const ptBR: Record<string, string> = {
   'changelog.kind.New': 'Novo',
   'changelog.kind.Improved': 'Melhorado',
   'changelog.kind.Fixed': 'Corrigido',
-};
+} satisfies Record<MessageKey, string>;
 
-export const messages: Record<'en' | 'pt-BR', Record<string, string>> = { en, 'pt-BR': ptBR };
+export const messages: Record<'en' | 'pt-BR', Record<MessageKey, string>> = { en, 'pt-BR': ptBR };

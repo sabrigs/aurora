@@ -59,7 +59,7 @@ const providersForClient = providers.map((provider) => ({
 		</div>
 		<div class="menu" role="group" aria-label={tr('account.language')}>
 			{LANGS.map((code) => (
-				<button type="button" class:list={['menu-item', 'menu-item--option', { 'menu-item--selected': code === lang }]} role="menuitemradio" aria-checked={String(code === lang)} data-lang={code}>{tr(`lang.${code}`)}</button>
+				<button type="button" class:list={['menu-item', 'menu-item--option', { 'menu-item--selected': code === lang }]} role="menuitemradio" aria-checked={code === lang} data-lang={code}>{tr(`lang.${code}`)}</button>
 			))}
 		</div>
 	</div>
@@ -119,7 +119,7 @@ const providersForClient = providers.map((provider) => ({
 		getUserStreamings,
 		removeStreaming,
 		type StreamingRow,
-	} from '../../lib/lists/store';
+	} from '../../lib/lists/streamings';
 	import { enableLightDismiss, openPopover } from '../../lib/ui/popover';
 	import { downloadExport } from '../../lib/lists/export';
 	import { brandName } from '../../lib/streaming/canonical';

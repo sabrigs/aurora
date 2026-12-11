@@ -78,7 +78,8 @@ const tr = serverT(Astro.locals);
 
 <script>
 	import { enableLightDismiss, openPopover } from '../../lib/ui/popover';
-	import { activeFilterCount, FILTERS_EVENT, getFilters, setFilters } from '../../lib/ui/explore-filters';
+	import { FILTERS_EVENT } from '../../lib/events';
+	import { activeFilterCount, getFilters, setFilters } from '../../lib/ui/explore-filters';
 	import type { Category, ExploreFilters, StreamingScope } from '../../lib/ui/explore-filters';
 
 	const button = document.getElementById('search-filter-button') as HTMLButtonElement;

@@ -1,6 +1,7 @@
 // Consultas de filmes e séries usadas pelas telas (Explore, detalhes, backdrop).
-import { getCardProviders, type CardProvider } from '../streaming/availability';
-import { tmdbFetch, type MediaType } from './client';
+import { getCardProviders } from '../streaming/availability';
+import type { CardProvider, MediaType } from '../types';
+import { tmdbFetch } from './client';
 import { requestLang, requestRegion } from '../i18n/request-context';
 
 export interface TitleSummary {
@@ -54,8 +55,6 @@ const toSummary = (raw: RawTitle, mediaType: MediaType): TitleSummary => ({
   overview: raw.overview,
   voteAverage: raw.vote_average,
 });
-
-const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
 // Explore → "Trending": títulos em alta na última semana.
 // Com `category`, só filmes ou só séries (a TMDB não traz media_type nesse caso).
@@ -300,7 +299,9 @@ export async function getFullCast(mediaType: MediaType, id: number): Promise<Cas
   }));
 }
 
-export interface RelatedTitle extends TitleSummary {
+// Dados extras dos cards (duração, gênero, situação, temporadas, anos): não vêm nas listagens da TMDB,
+// então saem dos detalhes do título (cacheados).
+export interface CardDetails {
   runtime: number | null;
   genre: string | null;
   // Situação da série na TMDB (ex.: "Ended"); vazia para filmes ou quando os detalhes falham.
@@ -308,6 +309,37 @@ export interface RelatedTitle extends TitleSummary {
   seasons: number;
   year: number | null;
   lastSeasonYear: number | null;
+}
+
+// Card sem os dados extras (quando os detalhes falham).
+export const EMPTY_CARD_DETAILS: CardDetails = {
+  runtime: null,
+  genre: null,
+  status: '',
+  seasons: 0,
+  year: null,
+  lastSeasonYear: null,
+};
+
+export const toCardDetails = (details: TitleDetails): CardDetails => ({
+  runtime: details.runtime,
+  genre: details.genres[0] ?? null,
+  status: details.status,
+  seasons: details.seasons,
+  year: details.year,
+  lastSeasonYear: details.lastSeasonYear,
+});
+
+// Null quando a TMDB falha: quem chama decide se mostra o card sem os dados ou não o guarda em cache.
+export async function getCardDetails(mediaType: MediaType, id: number): Promise<CardDetails | null> {
+  try {
+    return toCardDetails(await getTitleDetails(mediaType, id));
+  } catch {
+    return null;
+  }
+}
+
+export interface RelatedTitle extends TitleSummary, CardDetails {
   // Streamings do título no país da pessoa (até 4), para os logos do card.
   providers: CardProvider[];
 }
@@ -340,15 +372,12 @@ export async function getSameDirectorTitles(
 
   // Duração e gênero não vêm nos créditos: busca nos detalhes (cacheados).
   return Promise.all(
-    top.map(async (credit) => {
-      const summary = toSummary(credit, mediaType);
-      const providers = (await getCardProviders(mediaType, credit.id)) ?? [];
-      try {
-        const details = await getTitleDetails(mediaType, credit.id);
-        return { ...summary, providers, runtime: details.runtime, genre: details.genres[0] ?? null, status: details.status, seasons: details.seasons, year: details.year, lastSeasonYear: details.lastSeasonYear };
-      } catch {
-        return { ...summary, providers, runtime: null, genre: null, status: '', seasons: 0, year: null, lastSeasonYear: null };
-      }
+    top.map(async (credit): Promise<RelatedTitle> => {
+      const [providers, details] = await Promise.all([
+        getCardProviders(mediaType, credit.id),
+        getCardDetails(mediaType, credit.id),
+      ]);
+      return { ...toSummary(credit, mediaType), ...(details ?? EMPTY_CARD_DETAILS), providers: providers ?? [] };
     }),
   );
 }

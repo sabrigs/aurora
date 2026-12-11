@@ -2,8 +2,8 @@
 // O progresso fica em episode_progress; o status da série (To watch / Watching / Watched) acompanha via syncSeriesStatus.
 import { apiFetch } from '../api';
 import { posterUrl } from '../tmdb/images';
-import { formatRuntime } from '../tmdb/format';
-import { currentLang, localeOf, t } from '../i18n';
+import { formatDate, formatRuntime } from '../tmdb/format';
+import { t } from '../i18n';
 import {
   episodeKey,
   getWatchedEpisodes,
@@ -12,7 +12,8 @@ import {
   type EpisodeRef,
 } from './progress';
 import { fetchAiredEpisodes } from './series-flows';
-import { getTitleStatus, LISTS_CHANGED_EVENT, syncSeriesStatus, type TitleRef } from './store';
+import { LISTS_CHANGED_EVENT } from '../events';
+import { getTitleStatus, syncSeriesStatus, type TitleRef } from './store';
 
 interface Episode {
   episodeNumber: number;
@@ -24,14 +25,6 @@ interface Episode {
 }
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
-
-const formatDate = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString(localeOf(currentLang()), {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
 
 const isAired = (episode: Episode) => Boolean(episode.airDate) && episode.airDate! <= todayIso();
 

@@ -1,7 +1,8 @@
 // Exportação genérica dos dados do usuário em JSON: perfil, streamings e listas com seus títulos.
 // Cada título traz o id e o tipo da TMDB API, para permitir importação em outras ferramentas.
 import { supabase } from '../supabase.js';
-import { getListItems, getUserStreamings, type SystemKind } from './store';
+import { getListItems, type SystemKind } from './store';
+import { getUserStreamings } from './streamings';
 
 const LIST_KINDS: { kind: SystemKind; name: string }[] = [
   { kind: 'to_watch', name: 'To watch' },

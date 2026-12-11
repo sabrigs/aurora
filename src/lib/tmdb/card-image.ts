@@ -1,13 +1,11 @@
 // Fundo dos cards de título: o backdrop (ou o pôster, se não houver) como <img>, mais uma cópia
 // borrada na parte de baixo. Usar <img> deixa o navegador carregar sob demanda (lazy), reaproveitar o
 // cache HTTP e mostrar o card inteiro de uma vez, em vez de o efeito aparecer depois da imagem.
-import { posterUrl } from './images';
-
-const IMAGE_BASE = 'https://image.tmdb.org/t/p';
+import { imageUrl, posterUrl } from './images';
 
 // O backdrop é fixo para cada título: sempre o mesmo tamanho (w780), então a URL não muda e o cache vale.
 export const backdropUrl = (backdropPath: string | null, posterPath: string | null) =>
-  backdropPath ? `${IMAGE_BASE}/w780${backdropPath}` : posterUrl(posterPath, 'w500');
+  imageUrl(backdropPath, 'w780') ?? posterUrl(posterPath, 'w500');
 
 // Marcação do fundo, igual nos templates do Explore, das listas e dos relacionados.
 export const CARD_MEDIA_HTML =

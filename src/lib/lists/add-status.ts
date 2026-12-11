@@ -10,14 +10,15 @@ import {
   removeFromToWatch,
   removeFromWatched,
   removeFromWatching,
-  TITLE_STATUS_EVENT,
   type SystemKind,
   type TitleRef,
 } from './store';
+import { TITLE_STATUS_EVENT } from '../events';
+import { menuFor, type ActionKey } from './rules';
 import { SERIES_INTERCEPTS } from './series-flows';
 import { WebHaptics } from 'web-haptics';
 import { enableLightDismiss, openPopover } from '../ui/popover';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 
 // Em telas de toque o feedback é tátil; no desktop (mouse) a lib toca um clique de áudio no lugar.
 const haptics = new WebHaptics({
@@ -38,7 +39,7 @@ const ICONS = {
 type Action = (ref: TitleRef, status: Set<SystemKind>) => Promise<void>;
 
 // `label` é a chave do texto: a tradução é resolvida na hora de montar o menu (idioma da página).
-const ACTIONS: Record<string, { label: string; icon: string; run: Action }> = {
+const ACTIONS: Record<ActionKey, { label: MessageKey; icon: string; run: Action }> = {
   'remove-to-watch': { icon: ICONS.trash, label: 'action.removeToWatch', run: (ref) => removeFromToWatch(ref) },
   'mark-watching': { icon: ICONS.play, label: 'action.markWatching', run: (ref) => markWatching(ref) },
   'remove-watching': { icon: ICONS.trash, label: 'action.removeWatching', run: (ref) => removeFromWatching(ref) },
@@ -46,25 +47,6 @@ const ACTIONS: Record<string, { label: string; icon: string; run: Action }> = {
   'mark-favorite': { icon: ICONS.heart, label: 'action.markFavorite', run: (ref) => markFavorite(ref) },
   'remove-watched': { icon: ICONS.trash, label: 'action.removeWatched', run: (ref) => removeFromWatched(ref) },
   'remove-favorite': { icon: ICONS.heartBroken, label: 'action.removeFavorite', run: (ref) => removeFromFavorites(ref) },
-};
-
-// Opções mudam conforme o estado atual do título.
-// "Watching" é um toggle manual só para filmes; o status das séries virá do progresso dos episódios.
-const menuFor = (status: Set<SystemKind>, mediaType: TitleRef['mediaType']): string[] => {
-  const keys: string[] = [];
-  if (status.has('to_watch')) {
-    keys.push('remove-to-watch');
-    if (mediaType === 'movie') keys.push('mark-watching');
-    keys.push('mark-watched', 'mark-favorite');
-  }
-  if (status.has('watching')) {
-    keys.push('remove-watching', 'mark-watched', 'mark-favorite');
-  }
-  if (status.has('watched')) {
-    keys.push('remove-watched');
-    keys.push(status.has('favorites') ? 'remove-favorite' : 'mark-favorite');
-  }
-  return keys;
 };
 
 // Lista que aparece no badge: a de status (To watch, Watching, Watched). Favoritos nunca entra.
@@ -154,7 +136,7 @@ export const initAddStatus = async (root: HTMLElement) => {
     return status;
   };
 
-  const runAction = async (key: string, status: Set<SystemKind>) => {
+  const runAction = async (key: ActionKey, status: Set<SystemKind>) => {
     const buttons = itemsBox.querySelectorAll<HTMLButtonElement>('button');
     haptics.trigger('success');
     buttons.forEach((button) => (button.disabled = true));

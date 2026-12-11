@@ -1,29 +1,12 @@
-import type { APIRoute } from 'astro';
-import { requireUser } from '../../../../../lib/auth/require-user';
+import { json, NO_STORE, privateCache } from '../../../../../lib/api/response';
+import { authedRoute, parseTmdbId } from '../../../../../lib/api/route';
 import { getAiredEpisodes } from '../../../../../lib/tmdb/episodes';
-import { TmdbError } from '../../../../../lib/tmdb/client';
-
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
 
 // Episódios já lançados da série (só temporada e número). Usado ao marcar a série inteira como assistida
 // e para calcular o próximo episódio dos cards de "Watching".
-export const GET: APIRoute = async ({ request, params }) => {
-  const denied = await requireUser(request);
-  if (denied) return denied;
+export const GET = authedRoute(async ({ params }) => {
+  const id = parseTmdbId(params.id);
+  if (id === null) return json({ error: 'invalid_title' }, 400, NO_STORE);
 
-  const id = Number(params.id);
-  if (!Number.isInteger(id) || id < 1) {
-    return json({ error: 'invalid_title' }, 400);
-  }
-
-  try {
-    return json(await getAiredEpisodes(id), 200, { 'cache-control': 'private, max-age=3600', vary: 'cookie' });
-  } catch (error) {
-    if (error instanceof TmdbError && error.status === 404) {
-      return json({ error: 'not_found' }, 404);
-    }
-    console.error(error);
-    return json({ error: 'upstream_error' }, 502);
-  }
-};
+  return json(await getAiredEpisodes(id), 200, privateCache(3600));
+});
