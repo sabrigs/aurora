@@ -52,6 +52,7 @@ const tr = serverT(Astro.locals);
 		import type { ExploreFilters } from '../../lib/ui/explore-filters';
 		import { getListedTitleKeys } from '../../lib/lists/store';
 		import { getUserStreamings } from '../../lib/lists/streamings';
+		import { buildExploreParams, searchTerm, withoutListed } from '../../lib/explore/query';
 		import { brandName } from '../../lib/streaming/canonical';
 		import { currentLang, t } from '../../lib/i18n';
 		import { currentRegion } from '../../lib/region';
@@ -201,18 +202,11 @@ const tr = serverT(Astro.locals);
 
 			try {
 				const { filters } = state;
-				const params = new URLSearchParams({ page: String(state.page + 1) });
-				if (state.query) {
-					params.set('tab', 'search');
-					params.set('q', state.query);
-				} else {
-					params.set('tab', 'trending');
-				}
-				if (filters.category !== 'all') params.set('category', filters.category);
+				let brands: string[] | undefined;
 
 				// "Just mine": só títulos nos streamings do usuário (por marca, ex.: "HBO Max").
 				if (filters.streamings === 'mine') {
-					const brands = [...new Set((await getUserStreamings()).map((row) => brandName(row.providerName)))];
+					brands = [...new Set((await getUserStreamings()).map((row) => brandName(row.providerName)))];
 					if (requestId !== state.requestId) return;
 					if (brands.length === 0) {
 						showStatus(t('explore.noStreamings'));
@@ -220,9 +214,9 @@ const tr = serverT(Astro.locals);
 						state.page = 1;
 						return;
 					}
-					params.set('providers', brands.join(','));
 				}
 
+				const params = buildExploreParams({ page: state.page + 1, query: state.query, filters, brands });
 				const listed = filters.hideListed ? await getListedTitleKeys() : null;
 
 				const response = await apiFetch(`/api/explore?${params}`);
@@ -233,7 +227,7 @@ const tr = serverT(Astro.locals);
 				if (requestId !== state.requestId) return;
 
 				// "Hide content from lists": tira o que já está em alguma lista do usuário.
-				const visible = listed ? data.items.filter((item) => !listed.has(`${item.mediaType}:${item.id}`)) : data.items;
+				const visible = withoutListed(data.items, listed);
 
 				state.page += 1;
 				state.totalPages = data.totalPages;
@@ -311,8 +305,8 @@ const tr = serverT(Astro.locals);
 		const scheduleSearch = (raw: string, immediate = false) => {
 			window.clearTimeout(searchTimer);
 			searchTimer = window.setTimeout(() => {
-				const query = raw.trim();
-				if (query.length === 1) return; // espera pelo menos 2 caracteres
+				const query = searchTerm(raw);
+				if (query === null) return; // espera pelo menos 2 caracteres
 				if (query === state.query) return;
 				state.query = query;
 				void reset();
