@@ -1,10 +1,13 @@
 ---
 import AppLayout from '../layouts/AppLayout.astro';
 import ListCard from '../components/lists/ListCard.astro';
+import FestivalCard from '../components/lists/FestivalCard.astro';
+import { getFestivals } from '../lib/awards/catalog';
 import ExploreFeed from '../components/explore/ExploreFeed.astro';
 import { serverT } from '../lib/i18n';
 
 const tr = serverT(Astro.locals);
+const festivals = getFestivals();
 ---
 
 <AppLayout fullWidth requireAuth flushTop>
@@ -21,19 +24,29 @@ const tr = serverT(Astro.locals);
 			</div>
 		</section>
 
+		{festivals.length > 0 && (
+			<section class="lists" aria-labelledby="festivals-title">
+				<h2 id="festivals-title" class="section-title">{tr('home.festivals')}</h2>
+				<div class="cards">
+					{festivals.map((festival) => <FestivalCard festival={festival} />)}
+				</div>
+			</section>
+		)}
+
 		<ExploreFeed />
 	</div>
 
 	<script>
 		import { initListCards } from '../lib/lists/cards';
+		import { initFestivalCovers } from '../lib/awards/covers';
 		import { enableDragScroll } from '../lib/ui/drag-scroll';
 
 		// A navegação troca a página sem recarregar o script, então a tela é montada a cada visita.
 		document.addEventListener('astro:page-load', () => {
-			if (document.querySelector('.home .list-card')) initListCards();
-			// No mobile as listas viram um carrossel: com o mouse dá para arrastar.
-			const carousel = document.querySelector<HTMLElement>('.home .cards');
-			if (carousel) enableDragScroll(carousel);
+			if (document.querySelector('.home [data-list-kind]')) initListCards();
+			initFestivalCovers();
+			// No mobile as listas e os festivais viram um carrossel: com o mouse dá para arrastar.
+			document.querySelectorAll<HTMLElement>('.home .cards').forEach((carousel) => enableDragScroll(carousel));
 		});
 	</script>
 </AppLayout>
@@ -62,7 +75,7 @@ const tr = serverT(Astro.locals);
 		white-space: nowrap;
 	}
 
-	/* Quatro cards lado a lado ocupando toda a largura; 2 por linha no tablet. */
+	/* Quatro cards lado a lado ocupando toda a largura (listas e festivais); 2 por linha no tablet. */
 	.cards {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -104,7 +117,8 @@ const tr = serverT(Astro.locals);
 			user-select: none;
 		}
 
-		.cards > :global(.list-card) {
+		.cards > :global(.list-card),
+		.cards > :global(.festival-card) {
 			flex: 0 0 78%;
 			scroll-snap-align: start;
 		}

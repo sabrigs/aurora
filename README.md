@@ -27,6 +27,7 @@ npm run dev
 | `npm run check` | Checagem de tipos (`astro check`) |
 | `npm test` | Testes unitários (Vitest) |
 | `npm run verify` | Tipos + testes + build, igual ao CI |
+| `npm run sync:awards` | Atualiza `src/data/awards.json` (curadorias de premiação) a partir do Wikidata e da Wikipedia. Sem token |
 | `npm run build` | Build de produção |
 
 ## Banco de dados
@@ -38,6 +39,7 @@ As migrations ficam em `supabase/migrations`. **Aplique a migration nova no Supa
 - `src/pages/api/**`: rotas autenticadas (`authedRoute` em `src/lib/api/route.ts`).
 - `src/lib/tmdb`: cliente da TMDB (cache em memória, timeout) e formatação.
 - `src/lib/lists`: listas do usuário. Regras puras em `rules.ts` (testadas); acesso ao Supabase em `store.ts`.
+- `src/lib/awards`: curadoria dos festivais (Oscar, Cannes, Globo de Ouro, Emmy). Cada festival tem seções (hoje uma por festival, ex.: "Melhor Filme") e vira uma página `/festivals/[id]`; na Home aparece só como capa. `specs.ts` define festivais e seções; `wikidata.ts` (Oscar, Cannes: o Wikidata registra o prêmio nos filmes) e `wikipedia.ts` (Globo de Ouro, Emmy: o Wikidata cobre só ~30%, então os vencedores vêm das tabelas da Wikipedia e o Wikidata só troca o artigo pelo ID da TMDB) montam as consultas e leem as respostas (puros, testados); `scripts/sync-awards.ts` faz a rede e grava `src/data/awards.json`, que é versionado. Para somar uma seção (ex.: "Melhor Diretor") ou um festival, inclua em `specs.ts`, escreva os textos em `i18n/messages.ts` (`festival.<id>.name|description|section.<seção>`; o teste do catálogo avisa se faltar) e rode o sync. Vencedor sem ID da TMDB é avisado e fica de fora; se uma seção voltar abaixo do `minItems`, nada é gravado.
 - `src/lib/events.ts`: nomes dos eventos entre telas.
 - `public/guard.js`: proteção de rota antes da primeira pintura (arquivo próprio para a CSP não precisar de `unsafe-inline` em scripts).
 

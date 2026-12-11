@@ -1,0 +1,195 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import AddStatusButton from '../../components/titles/AddStatusButton.astro';
+import { festivalKeys, getFestival, sectionKey } from '../../lib/awards/catalog';
+import { serverT } from '../../lib/i18n';
+import { safeJson } from '../../lib/safe-json';
+
+// Página de um festival: o nome grande, um parágrafo de contexto e, abaixo, uma seção por categoria (hoje, uma por
+// festival; novas seções entram em lib/awards/specs.ts). Os títulos vêm de src/data/awards.json e cada card busca na
+// TMDB os dados do título quando chega perto da tela (lib/awards/festival-page.ts).
+const tr = serverT(Astro.locals);
+const festival = getFestival(Astro.params.id);
+if (!festival) {
+	return Astro.redirect('/');
+}
+
+const keys = festivalKeys(festival);
+const name = tr(keys.name);
+---
+
+<AppLayout fullWidth requireAuth flushTop>
+	<article class="festival" data-festival={name}>
+		<header class="festival__header">
+			<h1 class="festival__name">{name}</h1>
+			<p id="festival-description" class="festival__description">{tr(keys.description)}</p>
+			<!-- Só aparece quando o texto passa de 2 linhas (o script mede). -->
+			<button type="button" class="festival__toggle" aria-controls="festival-description" aria-expanded="false" hidden>
+				{tr('festival.showMore')}
+			</button>
+		</header>
+
+		{festival.sections.map((section) => (
+			<section
+				class="festival__section"
+				data-festival-section
+				data-media-type={section.mediaType}
+				data-items={safeJson(section.items)}
+				aria-labelledby={`section-${section.id}`}
+			>
+				<h2 id={`section-${section.id}`} class="section-title">
+					{tr(sectionKey(festival, section))}
+					<span class="festival__count">{tr('festival.titles', { count: section.items.length })}</span>
+				</h2>
+				<div class="festival-grid" role="list"></div>
+			</section>
+		))}
+
+		<template id="festival-card-template">
+			<article class="title-card" role="listitem">
+				<div class="title-card__media" aria-hidden="true"><img class="title-card__backdrop" alt="" decoding="async" /><div class="title-card__blur"><img alt="" decoding="async" /></div></div>
+				<a class="title-card__cover" href="/"></a>
+				<div class="title-card__info">
+					<img class="title-card__poster" alt="" loading="lazy" decoding="async" hidden />
+					<div class="title-card__text">
+						<span class="title-card__status title-card__status--award" hidden></span>
+						<h2 class="title-card__title"></h2>
+						<p class="title-card__meta"></p>
+					</div>
+				</div>
+				<div class="title-card__providers" hidden></div>
+				<AddStatusButton tmdbId={0} mediaType="movie" title="" posterPath={null} />
+			</article>
+		</template>
+	</article>
+
+	<script>
+		import { initFestivalSections } from '../../lib/awards/festival-page';
+		import { initDescriptionToggle } from '../../lib/awards/description-toggle';
+
+		// A navegação troca a página sem recarregar o script, então a tela é montada a cada visita.
+		document.addEventListener('astro:page-load', () => {
+			if (!document.querySelector('[data-festival]')) return;
+			initDescriptionToggle();
+			void initFestivalSections();
+		});
+	</script>
+</AppLayout>
+
+<style is:global>
+	.festival {
+		display: flex;
+		flex-direction: column;
+		gap: 40px;
+		padding-top: 24px;
+	}
+
+	.festival__header {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	/* Nome do festival em destaque, na mesma tipografia da capa do card. */
+	.festival__name {
+		margin: 0;
+		font-family: var(--font-sans);
+		font-size: clamp(2.4rem, 7.2vw, 4.4rem);
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.04em;
+		color: var(--color-text);
+	}
+
+	/* Duas linhas; "Mostrar mais" abre o texto todo (lib/awards/description-toggle.ts). */
+	.festival__description {
+		display: -webkit-box;
+		margin: 0;
+		max-width: 72ch;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		color: var(--color-text-muted);
+		font-size: 1.0625rem;
+		line-height: 1.5;
+	}
+
+	.festival__description.is-expanded {
+		display: block;
+		-webkit-line-clamp: unset;
+		line-clamp: unset;
+		overflow: visible;
+	}
+
+	.festival__toggle {
+		align-self: flex-start;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-text);
+		font: inherit;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+
+	.festival__toggle[hidden] {
+		display: none;
+	}
+
+	.festival__section {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.festival__count {
+		margin-left: 8px;
+		color: var(--color-text-muted);
+		font-size: 0.9375rem;
+		font-weight: 400;
+	}
+
+	/* Mesma grade das listas do usuário: 3 colunas, 2 no tablet e 1 no mobile; cards mais baixos que no Explore. */
+	.festival-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 16px;
+		width: 100%;
+	}
+
+	@media (max-width: 1023px) {
+		.festival-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	@media (max-width: 767px) {
+		.festival-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	.festival .title-card {
+		height: 300px;
+	}
+
+	@media (min-width: 1280px) {
+		.festival .title-card {
+			height: 240px;
+		}
+	}
+
+	@media (min-width: 1400px) {
+		.festival .title-card {
+			height: 220px;
+		}
+	}
+
+	/* Selo do ano: só o texto, sem a bolinha colorida dos selos de situação. */
+	.title-card__status--award::before {
+		content: none;
+	}
+</style>

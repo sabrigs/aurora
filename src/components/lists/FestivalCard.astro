@@ -1,0 +1,125 @@
+---
+import { festivalCoverTitle, festivalHref, festivalKeys } from '../../lib/awards/catalog';
+import type { Festival } from '../../lib/awards/types';
+import { serverT } from '../../lib/i18n';
+// Card de um festival na Home: só a imagem, no estilo das capas do Spotify, esticando na coluna do grid. O fundo é o backdrop do primeiro título
+// do festival (preenchido no cliente por lib/awards/covers.ts, com o mesmo cache dos cards de título) e, por cima,
+// o nome do festival (ex.: "Oscar"). Clicar abre a página do festival.
+interface Props {
+  festival: Festival;
+}
+
+const { festival } = Astro.props;
+const tr = serverT(Astro.locals);
+const name = tr(festivalKeys(festival).name);
+const cover = festivalCoverTitle(festival);
+---
+
+<a
+  class="festival-card"
+  href={festivalHref(festival.id)}
+  data-festival-cover
+  data-media-type={cover?.mediaType}
+  data-tmdb-id={cover?.tmdbId}
+>
+  <img class="festival-card__image" alt="" decoding="async" />
+  <span class="festival-card__name">{name}</span>
+</a>
+
+<style>
+  .festival-card {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    box-sizing: border-box;
+    /* Estica na coluna do grid da Home; a altura é a dos cards de lista (miniatura de 140px + 8px de cada lado). */
+    width: 100%;
+    height: 156px;
+    /* O nome acompanha o menor lado do card (a altura), então não cresce quando o card estica. */
+    container-type: size;
+    overflow: hidden;
+    border-radius: 12px;
+    background-color: var(--color-surface-raised);
+    color: #fff;
+    text-decoration: none;
+    scroll-snap-align: start;
+  }
+
+  /* Enquanto o backdrop não chega: skeleton, como nos outros cards. */
+  .festival-card:not(.is-loaded) {
+    background: linear-gradient(90deg, var(--color-surface-raised) 25%, var(--color-surface-hover) 50%, var(--color-surface-raised) 75%);
+    background-size: 200% 100%;
+    animation: festival-card-shimmer 1.2s linear infinite;
+  }
+
+  .festival-card__image {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 200ms ease-out, transform 300ms ease-out;
+  }
+
+  .festival-card.is-loaded .festival-card__image {
+    opacity: 1;
+  }
+
+  .festival-card:hover .festival-card__image {
+    transform: scale(1.04);
+  }
+
+  /* Escurece o fundo e, mais forte embaixo, para o nome ler bem sobre qualquer cena. */
+  .festival-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(180deg, #00000026 0%, #00000000 35%, #000000b8 100%);
+    pointer-events: none;
+  }
+
+  .festival-card__name {
+    position: absolute;
+    left: 8cqmin;
+    right: 8cqmin;
+    bottom: 7cqmin;
+    z-index: 2;
+    font-family: var(--font-sans);
+    font-size: 21cqmin;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    text-shadow: 0 2px 12px #00000080;
+    overflow-wrap: anywhere;
+  }
+
+  .festival-card:focus-visible {
+    outline: 2px solid var(--color-text);
+    outline-offset: 2px;
+  }
+
+  @keyframes festival-card-shimmer {
+    from {
+      background-position: 200% 0;
+    }
+    to {
+      background-position: -200% 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .festival-card:not(.is-loaded) {
+      animation: none;
+    }
+
+    .festival-card__image {
+      transition: none;
+    }
+
+    .festival-card:hover .festival-card__image {
+      transform: none;
+    }
+  }
+</style>
