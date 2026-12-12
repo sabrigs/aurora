@@ -20,7 +20,7 @@ export const changelogPt: Record<string, ChangelogTranslation> = {
           },
           {
             title: 'Link de convite',
-            text: 'Cada lista compartilhada tem o próprio link. Quem abrir entra na lista, que já aparece em Minhas listas. Se quiser fechar a porta, gere um novo link e o antigo deixa de funcionar.',
+            text: 'Cada lista compartilhada tem o próprio link. Quem abrir entra na lista, que já aparece em Minhas listas. Compartilhe como um convite: uma mensagem com o nome da lista e uma prévia do link nas suas conversas. Se quiser fechar a porta, gere um novo link e o antigo deixa de funcionar.',
           },
           {
             title: 'Veja quem está na lista',

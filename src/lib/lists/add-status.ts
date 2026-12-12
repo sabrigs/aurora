@@ -208,6 +208,7 @@ export const initAddStatus = async (root: HTMLElement) => {
       try {
         await addToSharedList(listId, ref);
         markAdded(row);
+        dialog.close();
       } catch (error) {
         console.error(error);
         const kind = sharedListError(error);
@@ -231,7 +232,7 @@ export const initAddStatus = async (root: HTMLElement) => {
       try {
         const listId = await createSharedList(t('shared.defaultName'));
         await addToSharedList(listId, ref);
-        await showSharedLists();
+        dialog.close();
       } catch (error) {
         console.error(error);
         create.disabled = false;

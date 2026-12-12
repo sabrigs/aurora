@@ -31,6 +31,11 @@ describe('inviteUrl', () => {
   it('monta o link de convite', () => {
     expect(inviteUrl('https://aurora.app', 'a1b2c3d4e5f6')).toBe('https://aurora.app/join/a1b2c3d4e5f6');
   });
+
+  it('leva o idioma de quem convida, menos o inglês (o padrão)', () => {
+    expect(inviteUrl('https://aurora.app', 'a1b2c3d4e5f6', 'pt-BR')).toBe('https://aurora.app/join/a1b2c3d4e5f6?lang=pt-BR');
+    expect(inviteUrl('https://aurora.app', 'a1b2c3d4e5f6', 'en')).toBe('https://aurora.app/join/a1b2c3d4e5f6');
+  });
 });
 
 describe('cleanListName', () => {

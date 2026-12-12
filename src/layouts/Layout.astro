@@ -6,9 +6,11 @@ import { themeCss } from '../styles/tokens';
 interface Props {
     // A navbar fica sem fundo no topo da tela (ex.: página do título, com o backdrop até o topo).
     clearHeader?: boolean;
+    // Título da aba (padrão: Aurora).
+    title?: string;
 }
 
-const { clearHeader = false } = Astro.props;
+const { clearHeader = false, title = 'Aurora' } = Astro.props;
 const tokensStyle = `<style>${themeCss()}</style>`;
 ---
 <!DOCTYPE html>
@@ -26,7 +28,7 @@ const tokensStyle = `<style>${themeCss()}</style>`;
     <meta name="apple-mobile-web-app-title" content="Aurora" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="generator"content={Astro.generator} />
-    <title>Aurora</title>
+    <title>{title}</title>
     <link rel="preconnect" href="https://image.tmdb.org" />
     <Font cssVariable="--font-inter" preload />
     <Font cssVariable="--font-source-serif" />

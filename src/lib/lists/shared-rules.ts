@@ -15,8 +15,10 @@ export const parseInviteCode = (value: unknown): string | null => {
   return INVITE_CODE_PATTERN.test(code) ? code : null;
 };
 
-// Link que a pessoa compartilha: abre o Aurora já com a lista.
-export const inviteUrl = (origin: string, code: string): string => `${origin}/join/${code}`;
+// Link que a pessoa compartilha: abre o Aurora já com a lista. Fora do inglês, leva o idioma de quem convida
+// (`?lang=`): quem gera a prévia do link (app de mensagens) não tem cookie, e a prévia sai no idioma do convite.
+export const inviteUrl = (origin: string, code: string, lang?: string): string =>
+  `${origin}/join/${code}${lang && lang !== 'en' ? `?lang=${encodeURIComponent(lang)}` : ''}`;
 
 // Nome da lista: sem espaços nas pontas, de 1 a 60 caracteres. Devolve null se não serve.
 export const cleanListName = (value: unknown): string | null => {

@@ -36,7 +36,7 @@ export const versions: ChangelogVersion[] = [
           },
           {
             title: 'Invite link',
-            text: 'Every shared list has its own link. Whoever opens it joins the list, which appears in their My lists right away. If you want to close the door, generate a new link and the old one stops working.',
+            text: 'Every shared list has its own link. Whoever opens it joins the list, which appears in their My lists right away. Share it as an invitation: a message with the list’s name, and a preview of the link in your chats. If you want to close the door, generate a new link and the old one stops working.',
           },
           {
             title: 'See who’s in the list',

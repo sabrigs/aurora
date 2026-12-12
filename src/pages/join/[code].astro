@@ -1,7 +1,9 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { serverT } from '../../lib/i18n';
+import { serverT, toLang, translate } from '../../lib/i18n';
+import { fetchInvitePreview } from '../../lib/lists/invite-preview';
 import { parseInviteCode } from '../../lib/lists/shared-rules';
+import { imageUrl } from '../../lib/tmdb/images';
 
 const tr = serverT(Astro.locals);
 
@@ -10,11 +12,49 @@ const code = parseInviteCode(Astro.params.code);
 if (!code) {
 	return Astro.redirect('/lists');
 }
+
+// Prévia do convite: o nome da lista, quem convidou e uma mensagem. Vai nas tags da prévia do link (WhatsApp, iMessage…)
+// e no cartão da tela. Quem gera a prévia não tem cookie, então o idioma vem do link (`?lang=`, ver inviteUrl).
+const preview = await fetchInvitePreview(code);
+const lang = toLang(Astro.url.searchParams.get('lang') ?? Astro.locals.lang);
+const cardTitle = preview
+	? preview.ownerName
+		? translate(lang, 'shared.inviteCardTitleOwner', { owner: preview.ownerName, name: preview.name })
+		: translate(lang, 'shared.inviteCardTitle', { name: preview.name })
+	: 'Aurora';
+const cardText = translate(lang, preview ? 'shared.inviteCardText' : 'shared.inviteGeneric');
+const poster = imageUrl(preview?.posterPath, 'w342');
+// A imagem da prévia precisa de endereço completo: o pôster do último título, ou o ícone do Aurora.
+const previewImage = imageUrl(preview?.posterPath, 'w500') ?? new URL('/apple-touch-icon.png', Astro.url).href;
+const pageCardTitle = preview
+	? preview.ownerName
+		? tr('shared.inviteCardTitleOwner', { owner: preview.ownerName, name: preview.name })
+		: tr('shared.inviteCardTitle', { name: preview.name })
+	: '';
 ---
 
-<Layout>
+<Layout title={cardTitle}>
+	<Fragment slot="head">
+		<meta name="robots" content="noindex" />
+		<meta name="description" content={cardText} />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="Aurora" />
+		<meta property="og:title" content={cardTitle} />
+		<meta property="og:description" content={cardText} />
+		<meta property="og:image" content={previewImage} />
+		<meta name="twitter:card" content="summary" />
+	</Fragment>
 	<main>
 		<section class="join" data-code={code} aria-live="polite">
+			{preview && (
+				<div class="invite-card">
+					{poster && <img class="invite-card__poster" src={poster} alt="" width="64" height="96" />}
+					<div class="invite-card__text">
+						<h2>{pageCardTitle}</h2>
+						<p>{preview.memberCount === 1 ? tr('shared.person') : tr('shared.people', { n: preview.memberCount })}</p>
+					</div>
+				</div>
+			)}
 			<h1 id="join-text">{tr('shared.joining')}</h1>
 			<a id="join-back" class="cta" href="/lists" hidden>{tr('shared.goToLists')}</a>
 		</section>
@@ -100,6 +140,38 @@ if (!code) {
 		margin: 0;
 		font-size: 1.25rem;
 		font-weight: 600;
+	}
+
+	.invite-card {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		max-width: 420px;
+		padding: 12px;
+		border-radius: 12px;
+		background-color: var(--color-surface);
+		text-align: left;
+	}
+
+	.invite-card__poster {
+		flex: 0 0 auto;
+		width: 64px;
+		height: 96px;
+		border-radius: 8px;
+		object-fit: cover;
+	}
+
+	.invite-card h2 {
+		margin: 0 0 4px;
+		font-size: 1.125rem;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
+	.invite-card p {
+		margin: 0;
+		font-size: 0.9375rem;
+		color: var(--color-text-muted);
 	}
 
 	.cta {
