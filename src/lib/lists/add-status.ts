@@ -292,6 +292,9 @@ export const initAddStatus = async (root: HTMLElement) => {
 
   badge.addEventListener('click', () => openPopover(dialog, badge));
 
+  // Ao fechar, o dropdown volta ao menu principal (e não reabre dentro de "Adicionar à lista").
+  dialog.addEventListener('close', () => render(lastStatus));
+
   // O progresso dos episódios pode mudar o status da série: atualiza o badge sem recarregar.
   const onStatusChanged = (event: Event) => {
     if (!root.isConnected) {
