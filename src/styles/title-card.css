@@ -1,16 +1,19 @@
 .title-card {
 	position: relative;
 	isolation: isolate;
-	height: 420px;
+	/* Mesma proporção dos backdrops da TMDB (16:9): a altura acompanha a largura em qualquer tela. */
+	aspect-ratio: 16 / 9;
+	/* Permite medir o card em unidades de container (cqh), usadas para limitar o logotipo. */
+	container-type: size;
 	border-radius: 16px;
 	overflow: hidden;
-	/* Alguns navegadores (Safari, Firefox) não recortam nos cantos arredondados quando há filhos com blur,
-	   máscara ou backdrop-filter: o clip-path garante o recorte. */
+	/* Alguns navegadores (Safari, Firefox) não recortam nos cantos arredondados quando há filhos com
+	   backdrop-filter ou máscara: o clip-path garante o recorte. */
 	clip-path: inset(0 round 16px);
 	background-color: var(--color-surface-raised);
 }
 
-/* Enquanto o backdrop carrega, o card mostra um skeleton; depois a imagem e o blur entram juntos. */
+/* Enquanto o backdrop carrega, o card mostra um skeleton; depois a imagem entra. */
 .title-card:not(.is-loaded) {
 	background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-hover) 50%, var(--color-surface) 75%);
 	background-size: 200% 100%;
@@ -30,9 +33,15 @@
 	.title-card:not(.is-loaded) {
 		animation: none;
 	}
+
+	.title-card::before,
+	.title-card__details,
+	.title-card__logo {
+		transition: none;
+	}
 }
 
-/* Backdrop e blur: imagens de verdade (não background-image nem backdrop-filter), para aparecerem juntas. */
+/* Backdrop: imagem de verdade (não background-image), para aparecer junto com o card. */
 .title-card__media {
 	position: absolute;
 	inset: 0;
@@ -52,31 +61,16 @@
 	object-fit: cover;
 }
 
-/* Cópia borrada do backdrop, visível só na parte de baixo: a máscara faz o efeito surgir aos poucos.
-   A imagem passa das bordas para o blur não clarear as laterais. */
-.title-card__blur {
-	position: absolute;
-	inset: 0;
-	-webkit-mask-image: linear-gradient(180deg, transparent 35%, #000 70%);
-	mask-image: linear-gradient(180deg, transparent 35%, #000 70%);
-}
-
-.title-card__blur img {
-	position: absolute;
-	inset: -24px;
-	width: calc(100% + 48px);
-	height: calc(100% + 48px);
-	object-fit: cover;
-	filter: blur(10.5px);
-}
-
-/* Overlay de 50% sobre o backdrop (contraste com o pôster), mais um leve escurecimento embaixo para o texto. */
-.title-card::after {
+/* Camada escura do hover: mais contraste para as informações secundárias (só no desktop, ver o fim do arquivo). */
+.title-card::before {
 	content: '';
 	position: absolute;
 	inset: 0;
-	background: linear-gradient(180deg, #0000 50%, #00000040 100%), #00000080;
+	z-index: 1;
+	background-color: #000000b8;
+	opacity: 0;
 	pointer-events: none;
+	transition: opacity 200ms ease-out;
 }
 
 .title-card__cover {
@@ -86,6 +80,7 @@
 	border-radius: inherit;
 }
 
+/* Embaixo, centralizado e sempre visível: o logotipo do título (ou o nome em texto, sem logotipo). */
 .title-card__info {
 	position: absolute;
 	left: 16px;
@@ -93,32 +88,26 @@
 	bottom: 16px;
 	z-index: 2;
 	display: flex;
-	align-items: flex-end;
-	gap: 16px;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
 	pointer-events: none;
 	color: #fff;
 }
 
-.title-card__poster {
-	flex: 0 0 auto;
-	width: 120px;
-	height: 160px;
-	border-radius: 4px;
-	object-fit: cover;
-	background-color: var(--color-surface-raised);
-	/* Sombra para o pôster se destacar do backdrop. */
-	box-shadow: 0 8px 24px #00000099, 0 2px 6px #00000066;
+/* O logotipo não passa por baixo da pílula de streamings (--providers-w é a largura dela). A folga é igual dos
+   dois lados, para o logotipo continuar centralizado no card. */
+.title-card.has-providers .title-card__info {
+	left: calc(16px + var(--providers-w, 0px) + 8px);
+	right: calc(16px + var(--providers-w, 0px) + 8px);
 }
 
-.title-card__poster[hidden] {
-	display: none;
+/* O conteúdo do card só aparece quando o fundo chega: nada de texto solto sobre o skeleton. */
+.title-card:not(.is-loaded) .title-card__info {
+	visibility: hidden;
 }
 
-.title-card__text {
-	min-width: 0;
-	flex: 1;
-}
-
+/* Nome em texto: só quando o título não tem logotipo (ou a imagem falhou). Com logotipo, fica só para leitores de tela. */
 .title-card__title {
 	margin: 0;
 	font-size: 1.5rem;
@@ -128,13 +117,69 @@
 	overflow-wrap: anywhere;
 }
 
+.title-card.has-logo .title-card__title {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+/* Logotipos têm proporções muito diferentes (de 1:1 a 7:1). Em vez de fixar a altura (o largo ficaria enorme e o
+   alto, minúsculo), todos ocupam uma área parecida: altura = raiz(área / proporção), limitada a 72px de altura e à
+   largura do card. A proporção (--logo-ratio = largura / altura) é medida quando a imagem carrega (card-image.ts). */
+.title-card__logo {
+	--logo-area: 11500;
+	display: block;
+	height: 56px;
+	/* Em cards pequenos o logotipo também é limitado a 28% da altura do card (sobra espaço para as informações). */
+	height: min(calc(sqrt(var(--logo-area) / var(--logo-ratio, 2.5)) * 1px), 72px, 28cqh);
+	width: auto;
+	max-width: 100%;
+	object-fit: contain;
+	object-position: center bottom;
+	/* Sombra suave: o logotipo se destaca de qualquer backdrop. */
+	filter: drop-shadow(0 2px 8px #00000099);
+	opacity: 0;
+	transition: opacity 200ms ease-out;
+}
+
+.title-card__logo[hidden] {
+	display: none;
+}
+
+.title-card__logo.is-ready {
+	opacity: 1;
+}
+
+/* Situação, informações secundárias (ano, gênero, duração, nota) e progresso: no desktop só aparecem com o mouse sobre o card
+   (ver o fim do arquivo); no celular, sem mouse, ficam sempre visíveis no alto do card. */
+.title-card__details {
+	position: absolute;
+	top: 16px;
+	left: 16px;
+	right: 16px;
+	z-index: 2;
+	pointer-events: none;
+	color: #fff;
+	/* Sem a camada escura sobre o backdrop (só existe no hover), a sombra garante a leitura no celular. */
+	text-shadow: 0 1px 2px #000000b3, 0 0 12px #00000099;
+	transition: opacity 200ms ease-out;
+}
+
+/* Não passa por baixo do botão Add (ou do badge) no canto superior direito. */
+.title-card:has(.add-status) .title-card__details {
+	right: 120px;
+}
+
 .title-card__meta {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
-	margin: 4px 0 0;
+	margin: 0;
 	font-size: 0.9375rem;
-	color: #ffffffcc;
+	color: #ffffffe6;
 }
 
 /* Linha 1: categoria, ano, (temporadas) e duração. Linha 2: gênero e nota. */
@@ -144,8 +189,12 @@
 	gap: 2px 16px;
 }
 
+.title-card__meta-row > span {
+	white-space: nowrap;
+}
+
 .title-card__progress {
-	margin: 4px 0 0;
+	margin: 8px 0 0;
 	font-size: 0.9375rem;
 	font-weight: 600;
 	color: #fff;
@@ -153,6 +202,18 @@
 
 .title-card__progress[hidden] {
 	display: none;
+}
+
+/* Cards estreitos (celular): texto um pouco menor para as informações caberem acima do logotipo. */
+@media (max-width: 767px) {
+	.title-card__meta,
+	.title-card__progress {
+		font-size: 0.8125rem;
+	}
+
+	.title-card__progress {
+		margin-top: 4px;
+	}
 }
 
 .title-card__status {
@@ -251,19 +312,24 @@
 	line-height: 1;
 }
 
-/* As informações não passam por baixo da pílula de streamings (--providers-w é a largura dela). */
-.title-card.has-providers .title-card__meta {
-	padding-right: calc(var(--providers-w, 0px) + 8px);
-}
-
-.title-card__meta-row > span {
-	white-space: nowrap;
-}
-
 /* O "Add" dos cards só aparece com o mouse sobre o card (ou com o foco nele), no desktop.
    No celular (tela estreita ou sem mouse) fica sempre visível.
    O badge de quem já está nas listas não some: é sempre visível. */
 @media (hover: hover) and (min-width: 768px) {
+	.title-card__details {
+		opacity: 0;
+	}
+
+	.title-card:hover::before,
+	.title-card:focus-within::before {
+		opacity: 1;
+	}
+
+	.title-card:hover .title-card__details,
+	.title-card:focus-within .title-card__details {
+		opacity: 1;
+	}
+
 	.title-card .add-status .add-button {
 		opacity: 0;
 		pointer-events: none;

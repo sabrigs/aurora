@@ -47,15 +47,15 @@ const name = tr(keys.name);
 
 		<template id="festival-card-template">
 			<article class="title-card" role="listitem">
-				<div class="title-card__media" aria-hidden="true"><img class="title-card__backdrop" alt="" decoding="async" /><div class="title-card__blur"><img alt="" decoding="async" /></div></div>
+				<div class="title-card__media" aria-hidden="true"><img class="title-card__backdrop" alt="" decoding="async" /></div>
 				<a class="title-card__cover" href="/"></a>
+				<div class="title-card__details">
+					<span class="title-card__status title-card__status--award" hidden></span>
+					<p class="title-card__meta"></p>
+				</div>
 				<div class="title-card__info">
-					<img class="title-card__poster" alt="" loading="lazy" decoding="async" hidden />
-					<div class="title-card__text">
-						<span class="title-card__status title-card__status--award" hidden></span>
-						<h2 class="title-card__title"></h2>
-						<p class="title-card__meta"></p>
-					</div>
+					<h2 class="title-card__title"></h2>
+					<img class="title-card__logo" alt="" decoding="async" hidden />
 				</div>
 				<div class="title-card__providers" hidden></div>
 				<AddStatusButton tmdbId={0} mediaType="movie" title="" posterPath={null} />
@@ -152,15 +152,15 @@ const name = tr(keys.name);
 		font-weight: 400;
 	}
 
-	/* Mesma grade das listas do usuário: 3 colunas, 2 no tablet e 1 no mobile; cards mais baixos que no Explore. */
+	/* Mesma grade da Home e das listas do usuário: 4 colunas, 2 até 1279px e 1 no mobile; cards 16:9 (title-card.css). */
 	.festival-grid {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 16px;
 		width: 100%;
 	}
 
-	@media (max-width: 1023px) {
+	@media (max-width: 1279px) {
 		.festival-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
@@ -169,22 +169,6 @@ const name = tr(keys.name);
 	@media (max-width: 767px) {
 		.festival-grid {
 			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-
-	.festival .title-card {
-		height: 300px;
-	}
-
-	@media (min-width: 1280px) {
-		.festival .title-card {
-			height: 240px;
-		}
-	}
-
-	@media (min-width: 1400px) {
-		.festival .title-card {
-			height: 220px;
 		}
 	}
 

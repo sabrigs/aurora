@@ -2,6 +2,7 @@
 import { getCardProviders } from '../streaming/availability';
 import type { CardProvider, MediaType } from '../types';
 import { tmdbFetch } from './client';
+import { pickBackdrop, pickLogos, type RawTitleImages } from './card-art';
 import { requestLang, requestRegion } from '../i18n/request-context';
 
 export interface TitleSummary {
@@ -185,6 +186,11 @@ export interface TitleDetails extends TitleSummary {
   // última temporada estreou. Nulos quando a TMDB não informa.
   year: number | null;
   lastSeasonYear: number | null;
+  // Arte dos cards: backdrop de maior nota (cai no backdrop padrão se a TMDB não tiver imagens) e logotipo do título,
+  // com as versões do logotipo (`logoPaths`, da melhor para a pior; a primeira é o `logoPath`).
+  cardBackdropPath: string | null;
+  logoPath: string | null;
+  logoPaths: string[];
 }
 
 interface RawDetails extends RawTitle {
@@ -205,6 +211,7 @@ interface RawDetails extends RawTitle {
   first_air_date?: string;
   release_dates?: { results: { iso_3166_1: string; release_dates: { type: number; release_date: string }[] }[] };
   videos?: { results: { key: string; name: string; site: string; type: string; official: boolean }[] };
+  images?: RawTitleImages;
 }
 
 const yearOf = (date: string | null | undefined): number | null => {
@@ -247,14 +254,25 @@ function pickTrailers(videos: NonNullable<RawDetails['videos']>['results']): Tra
 export async function getTitleDetails(mediaType: MediaType, id: number): Promise<TitleDetails> {
   const raw = await tmdbFetch<RawDetails>(`/${mediaType}/${id}`, {
     // release_dates só existe para filmes.
-    append_to_response: mediaType === 'movie' ? 'credits,external_ids,videos,release_dates' : 'credits,external_ids,videos',
+    append_to_response:
+      mediaType === 'movie' ? 'credits,external_ids,videos,images,release_dates' : 'credits,external_ids,videos,images',
     include_video_language: 'en,null',
+    // Logotipos no idioma da interface, em inglês ou sem idioma; backdrops sem texto (null) ou com ele.
+    include_image_language: requestLang() === 'en' ? 'en,null' : `${requestLang().split('-')[0]},en,null`,
   });
 
   // Sem sinopse traduzida na TMDB, usa a original em inglês (também vinda da API; nada é traduzido à mão).
   let overview = raw.overview;
   if (!overview && requestLang() !== 'en') {
     overview = (await tmdbFetch<{ overview: string }>(`/${mediaType}/${id}`, { language: 'en-US' }).catch(() => null))?.overview ?? '';
+  }
+
+  // Título sem logotipo no idioma da interface, em inglês ou sem idioma (ex.: só em chinês): procura em qualquer idioma.
+  // Melhor um logotipo em outro idioma do que cair no nome em texto.
+  let logoPaths = pickLogos(raw.images?.logos, requestLang());
+  if (logoPaths.length === 0) {
+    const all = await tmdbFetch<RawTitleImages>(`/${mediaType}/${id}/images`, {}, { anyLanguage: true }).catch(() => null);
+    logoPaths = pickLogos(all?.logos, requestLang());
   }
 
   return {
@@ -279,6 +297,9 @@ export async function getTitleDetails(mediaType: MediaType, id: number): Promise
     year: yearOf(raw.release_date || raw.first_air_date),
     lastSeasonYear: mediaType === 'tv' ? lastSeasonYearOf(raw.seasons) : null,
     trailers: pickTrailers(raw.videos?.results ?? []),
+    cardBackdropPath: pickBackdrop(raw.images?.backdrops) ?? raw.backdrop_path,
+    logoPath: logoPaths[0] ?? null,
+    logoPaths,
     director:
       mediaType === 'movie'
         ? (raw.credits?.crew.find((member) => member.job === 'Director') ?? null)
@@ -302,6 +323,12 @@ export async function getFullCast(mediaType: MediaType, id: number): Promise<Cas
 // Dados extras dos cards (duração, gênero, situação, temporadas, anos): não vêm nas listagens da TMDB,
 // então saem dos detalhes do título (cacheados).
 export interface CardDetails {
+  // Backdrop de maior nota. Ausente quando os detalhes falham: o card segue com o backdrop da listagem.
+  backdropPath?: string | null;
+  // Logotipo do título (arquivo da TMDB), que substitui o nome em texto no card, e suas versões (da melhor para a
+  // pior): o cliente escolhe a que contrasta com o backdrop.
+  logoPath: string | null;
+  logoPaths?: string[];
   runtime: number | null;
   genre: string | null;
   // Situação da série na TMDB (ex.: "Ended"); vazia para filmes ou quando os detalhes falham.
@@ -313,6 +340,7 @@ export interface CardDetails {
 
 // Card sem os dados extras (quando os detalhes falham).
 export const EMPTY_CARD_DETAILS: CardDetails = {
+  logoPath: null,
   runtime: null,
   genre: null,
   status: '',
@@ -322,6 +350,9 @@ export const EMPTY_CARD_DETAILS: CardDetails = {
 };
 
 export const toCardDetails = (details: TitleDetails): CardDetails => ({
+  backdropPath: details.cardBackdropPath,
+  logoPath: details.logoPath,
+  logoPaths: details.logoPaths,
   runtime: details.runtime,
   genre: details.genres[0] ?? null,
   status: details.status,
@@ -339,7 +370,7 @@ export async function getCardDetails(mediaType: MediaType, id: number): Promise<
   }
 }
 
-export interface RelatedTitle extends TitleSummary, CardDetails {
+export interface RelatedTitle extends TitleSummary, Omit<CardDetails, 'backdropPath'> {
   // Streamings do título no país da pessoa (até 4), para os logos do card.
   providers: CardProvider[];
 }

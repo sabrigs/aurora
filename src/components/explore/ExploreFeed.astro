@@ -23,15 +23,15 @@ const tr = serverT(Astro.locals);
 	<!-- Modelo de card: clonado pelo script para cada título retornado. -->
 	<template id="card-template">
 		<article class="title-card">
-			<div class="title-card__media" aria-hidden="true"><img class="title-card__backdrop" alt="" decoding="async" /><div class="title-card__blur"><img alt="" decoding="async" /></div></div>
+			<div class="title-card__media" aria-hidden="true"><img class="title-card__backdrop" alt="" decoding="async" /></div>
 			<a class="title-card__cover" href="/"></a>
+			<div class="title-card__details">
+				<span class="title-card__status" hidden></span>
+				<p class="title-card__meta"></p>
+			</div>
 			<div class="title-card__info">
-				<img class="title-card__poster" alt="" loading="lazy" decoding="async" hidden />
-				<div class="title-card__text">
-					<span class="title-card__status" hidden></span>
-					<h2 class="title-card__title"></h2>
-					<p class="title-card__meta"></p>
-				</div>
+				<h2 class="title-card__title"></h2>
+				<img class="title-card__logo" alt="" decoding="async" hidden />
 			</div>
 			<div class="title-card__providers" hidden></div>
 			<AddStatusButton tmdbId={0} mediaType="movie" title="" posterPath={null} />
@@ -42,8 +42,7 @@ const tr = serverT(Astro.locals);
 		import { supabase } from '../../lib/supabase.js';
 		import { apiFetch } from '../../lib/api';
 		import { initAddStatus } from '../../lib/lists/add-status';
-		import { posterUrl } from '../../lib/tmdb/images';
-		import { backdropUrl, setCardBackdrop } from '../../lib/tmdb/card-image';
+		import { setCardCover } from '../../lib/tmdb/card-cover';
 		import { writeCardSummary } from '../../lib/tmdb/card-cache';
 		import { setCardMeta, setCardProviders, setCardStatus } from '../../lib/tmdb/format';
 		import { setSearchOpen, setSearchQuery } from '../../lib/ui/search';
@@ -52,7 +51,7 @@ const tr = serverT(Astro.locals);
 		import type { ExploreFilters } from '../../lib/ui/explore-filters';
 		import { getListedTitleKeys } from '../../lib/lists/store';
 		import { getUserStreamings } from '../../lib/lists/streamings';
-		import { buildExploreParams, searchTerm, withoutListed } from '../../lib/explore/query';
+		import { buildExploreParams, searchTerm, withoutDuplicates, withoutListed } from '../../lib/explore/query';
 		import { brandName } from '../../lib/streaming/canonical';
 		import { currentLang, t } from '../../lib/i18n';
 		import { currentRegion } from '../../lib/region';
@@ -64,6 +63,8 @@ const tr = serverT(Astro.locals);
 			title: string;
 			posterPath: string | null;
 			backdropPath: string | null;
+			logoPath?: string | null;
+			logoPaths?: string[];
 			voteAverage: number;
 			runtime?: number | null;
 			genre?: string | null;
@@ -75,7 +76,7 @@ const tr = serverT(Astro.locals);
 		};
 
 		// Idioma e país entram na chave: os itens guardados (títulos, pôsteres, streamings) são do que valia ao carregá-los.
-		const STATE_KEY = `aurora:explore:${currentLang()}:${currentRegion()}`;
+		const STATE_KEY = `aurora:explore:v2:${currentLang()}:${currentRegion()}`;
 
 		// A navegação troca a página sem recarregar o script, então a tela é montada a cada visita.
 		let currentSave: () => void = () => {};
@@ -141,10 +142,10 @@ const tr = serverT(Astro.locals);
 			cover.href = `/title/${item.mediaType}/${item.id}`;
 			cover.setAttribute('aria-label', item.title);
 
-			// Fundo: backdrop do título (fixo, sempre o mesmo arquivo); sem backdrop, usa o pôster.
+			// Capa: backdrop e logotipo escolhidos para contrastar (sem backdrop, usa o pôster).
 			// Os primeiros cards carregam já; os demais, quando chegam perto da tela.
 			const eager = grid.querySelectorAll('.title-card').length < 6;
-			setCardBackdrop(node, backdropUrl(item.backdropPath, item.posterPath), eager);
+			setCardCover(node, item, eager);
 
 			// Guarda os dados do card: a tela de listas usa o mesmo cache e pinta na hora.
 			// (Só quando a resposta traz os streamings: respostas antigas do cache do navegador não entram.)
@@ -152,6 +153,8 @@ const tr = serverT(Astro.locals);
 				title: item.title,
 				posterPath: item.posterPath,
 				backdropPath: item.backdropPath,
+				logoPath: item.logoPath ?? null,
+				logoPaths: item.logoPaths,
 				voteAverage: item.voteAverage,
 				runtime: item.runtime ?? null,
 				genre: item.genre ?? null,
@@ -161,13 +164,6 @@ const tr = serverT(Astro.locals);
 				lastSeasonYear: item.lastSeasonYear ?? null,
 				providers: item.providers ?? [],
 			});
-
-			const poster = node.querySelector<HTMLImageElement>('.title-card__poster')!;
-			const posterSrc = posterUrl(item.posterPath, 'w185');
-			if (posterSrc) {
-				poster.src = posterSrc;
-				poster.hidden = false;
-			}
 
 			node.querySelector<HTMLElement>('.title-card__title')!.textContent = item.title;
 			setCardMeta(node.querySelector<HTMLElement>('.title-card__meta')!, item);
@@ -226,8 +222,9 @@ const tr = serverT(Astro.locals);
 				// Resposta de uma busca ou filtro anterior: descarta.
 				if (requestId !== state.requestId) return;
 
-				// "Hide content from lists": tira o que já está em alguma lista do usuário.
-				const visible = withoutListed(data.items, listed);
+				// "Hide content from lists": tira o que já está em alguma lista do usuário. A TMDB também repete
+				// títulos entre as páginas: só entra o que ainda não está na tela.
+				const visible = withoutDuplicates(withoutListed(data.items, listed), state.items);
 
 				state.page += 1;
 				state.totalPages = data.totalPages;
@@ -290,13 +287,14 @@ const tr = serverT(Astro.locals);
 			state.query = saved.query;
 			state.page = saved.page;
 			state.totalPages = saved.totalPages;
-			state.items = saved.items;
+			// Versões antigas guardavam repetidos: limpa também o que vem da sessão.
+			state.items = withoutDuplicates(saved.items);
 
 			setSearchQuery(saved.query);
 			if (saved.query && window.matchMedia('(max-width: 767px)').matches) setSearchOpen(true);
 
-			renderItems(saved.items);
-			if (saved.items.length === 0) showStatus(emptyMessage());
+			renderItems(state.items);
+			if (state.items.length === 0) showStatus(emptyMessage());
 			window.scrollTo(0, saved.scrollY);
 		};
 
@@ -417,16 +415,16 @@ const tr = serverT(Astro.locals);
 		cursor: pointer;
 	}
 
-	/* Cards: 3 colunas no desktop, 2 no tablet e 1 no mobile, com 16px de gap. */
-	/* 3 colunas ocupando a largura total (cards crescem mantendo 16:9); 2 no tablet e 1 no mobile. */
+	/* Mesmo grid das listas e dos festivais da Home: 4 colunas ocupando a largura total (os cards mantêm 16:9),
+	   2 até 1279px e 1 no mobile, com 16px de gap. */
 	.explore-grid {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 16px;
 		width: 100%;
 	}
 
-	@media (max-width: 1023px) {
+	@media (max-width: 1279px) {
 		.explore-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
@@ -439,17 +437,11 @@ const tr = serverT(Astro.locals);
 	}
 
 	.explore-skeleton {
-		height: 300px;
+		aspect-ratio: 16 / 9;
 		border-radius: 16px;
 		background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-hover) 50%, var(--color-surface) 75%);
 		background-size: 200% 100%;
 		animation: explore-shimmer 1.2s linear infinite;
-	}
-
-	@media (max-width: 1023px) {
-		.explore-skeleton {
-			height: 250px;
-		}
 	}
 
 	.explore-sentinel {

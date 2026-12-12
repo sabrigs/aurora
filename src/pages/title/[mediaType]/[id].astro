@@ -7,7 +7,7 @@ import { getSameDirectorTitles, getTitleDetails, isInTheaters, type RelatedTitle
 import { cardMetaRows, formatDate, formatRuntime, MAX_PROVIDER_LOGOS, providerPillWidth, seriesStatusTag } from '../../../lib/tmdb/format';
 import { backdropUrl } from '../../../lib/tmdb/card-image';
 import { getTitleStreamingProviders, type StreamingProvider } from '../../../lib/streaming/availability';
-import { imageUrl, logoUrl, posterUrl } from '../../../lib/tmdb/images';
+import { imageUrl, logoUrl, posterUrl, titleLogoUrl } from '../../../lib/tmdb/images';
 import type { MediaType } from '../../../lib/tmdb/client';
 import { serverT, toLang } from '../../../lib/i18n';
 import { countryName } from '../../../lib/region';
@@ -191,23 +191,22 @@ const poster = posterUrl(details.posterPath, 'w342');
 					<h2 id="related">{relatedHeading}</h2>
 					<div class="related">
 						{related.map((item) => (
-							<article class={`title-card is-loaded${item.providers.length > 0 ? ' has-providers' : ''}`} style={`--providers-w: ${providerPillWidth(item.providers.length)}px`}>
+							<article class={`title-card is-loaded${item.logoPath ? ' has-logo' : ''}${item.providers.length > 0 ? ' has-providers' : ''}`} data-cover={JSON.stringify({ backdrop: item.backdropPath, poster: item.posterPath, logo: item.logoPath, logos: item.logoPaths })} style={`--providers-w: ${providerPillWidth(item.providers.length)}px`}>
 								{backdropUrl(item.backdropPath, item.posterPath) && (
 									<div class="title-card__media" aria-hidden="true">
 										<img class="title-card__backdrop" src={backdropUrl(item.backdropPath, item.posterPath)!} alt="" loading="lazy" decoding="async" />
-										<div class="title-card__blur"><img src={backdropUrl(item.backdropPath, item.posterPath)!} alt="" loading="lazy" decoding="async" /></div>
 									</div>
 								)}
 								<a class="title-card__cover" href={`/title/${item.mediaType}/${item.id}`} aria-label={item.title}></a>
+								<div class="title-card__details">
+									{seriesStatusTag(item.mediaType, item.status, lang) && (
+										<span class={`title-card__status title-card__status--${seriesStatusTag(item.mediaType, item.status, lang)!.tone}`}>{seriesStatusTag(item.mediaType, item.status, lang)!.label}</span>
+									)}
+									<p class="title-card__meta">{cardMetaRows(item, lang).map((row) => <span class="title-card__meta-row">{row.map((part) => <span>{part}</span>)}</span>)}</p>
+								</div>
 								<div class="title-card__info">
-									{item.posterPath && <img class="title-card__poster" src={posterUrl(item.posterPath, 'w185') ?? ''} alt="" loading="lazy" decoding="async" />}
-									<div class="title-card__text">
-										{seriesStatusTag(item.mediaType, item.status, lang) && (
-											<span class={`title-card__status title-card__status--${seriesStatusTag(item.mediaType, item.status, lang)!.tone}`}>{seriesStatusTag(item.mediaType, item.status, lang)!.label}</span>
-										)}
-										<h3 class="title-card__title">{item.title}</h3>
-										<p class="title-card__meta">{cardMetaRows(item, lang).map((row) => <span class="title-card__meta-row">{row.map((part) => <span>{part}</span>)}</span>)}</p>
-									</div>
+									<h3 class="title-card__title">{item.title}</h3>
+									{titleLogoUrl(item.logoPath) && <img class="title-card__logo" src={titleLogoUrl(item.logoPath)!} alt="" loading="lazy" decoding="async" />}
 								</div>
 								{item.providers.length > 0 && (
 									<div class="title-card__providers">
@@ -237,6 +236,7 @@ const poster = posterUrl(details.posterPath, 'w342');
 <script>
 	import { apiFetch } from '../../../lib/api';
 	import { posterUrl } from '../../../lib/tmdb/images';
+	import { initServerCovers } from '../../../lib/tmdb/card-cover';
 	import { t } from '../../../lib/i18n';
 
 	// Cast: mostra só a primeira linha (a grade esconde o resto por CSS). "Show all" carrega o elenco completo.
@@ -317,6 +317,9 @@ const poster = posterUrl(details.posterPath, 'w342');
 		});
 
 		setupCast();
+		// Capas dos títulos relacionados (renderizados no servidor): escolhe backdrop e tom do logotipo pelo contraste e,
+		// se o logotipo falhar, o card volta a mostrar o nome.
+		initServerCovers();
 
 		// Trailer: abre o vídeo do YouTube num overlay por cima da página.
 		const modal = document.getElementById('trailer-modal') as HTMLDialogElement | null;
@@ -714,24 +717,6 @@ const poster = posterUrl(details.posterPath, 'w342');
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 16px;
-	}
-
-	/* Mesma altura dos cards das listas (220px): aqui o backdrop não precisa aparecer tanto.
-	   Em telas estreitas o texto quebra mais e o card ganha altura. */
-	.related .title-card {
-		height: 300px;
-	}
-
-	@media (min-width: 768px) {
-		.related .title-card {
-			height: 260px;
-		}
-	}
-
-	@media (min-width: 1024px) {
-		.related .title-card {
-			height: 220px;
-		}
 	}
 
 	/* Overlay do trailer, no mesmo estilo dos dropdowns (borda, raio e botão translúcido). */

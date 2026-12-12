@@ -3,7 +3,7 @@ import { authedRoute, parseTitleParams } from '../../../../../lib/api/route';
 import { getCardProviders } from '../../../../../lib/streaming/availability';
 import { getTitleDetails, toCardDetails } from '../../../../../lib/tmdb/titles';
 
-// Dados resumidos de um título para os cards (backdrop, pôster, nota, duração e gênero). Cacheado pela TMDB client.
+// Dados resumidos de um título para os cards (backdrop de maior nota, logotipo, pôster, nota, duração e gênero). Cacheado pela TMDB client.
 export const GET = authedRoute(async ({ params }) => {
   const title = parseTitleParams(params);
   if (!title) return json({ error: 'invalid_title' }, 400, NO_STORE);
@@ -17,7 +17,6 @@ export const GET = authedRoute(async ({ params }) => {
     {
       // Título e pôster já no idioma da interface (quando a TMDB tem tradução).
       title: details.title,
-      backdropPath: details.backdropPath,
       posterPath: details.posterPath,
       voteAverage: details.voteAverage,
       ...toCardDetails(details),

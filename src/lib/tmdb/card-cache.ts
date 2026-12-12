@@ -8,7 +8,11 @@ export interface CardSummary {
   // Título e pôster no idioma da interface.
   title?: string;
   posterPath?: string | null;
+  // Backdrop de maior nota e logotipo do título (que substitui o nome em texto no card).
   backdropPath: string | null;
+  logoPath?: string | null;
+  // Versões do logotipo (da melhor para a pior): a capa escolhe a que contrasta com o backdrop.
+  logoPaths?: string[];
   voteAverage: number;
   runtime: number | null;
   genre: string | null;
@@ -21,7 +25,7 @@ export interface CardSummary {
 }
 
 // Idioma e país entram na chave: título, pôster e gênero mudam com o idioma; os streamings, com o país.
-const prefix = () => `aurora:card:v4:${currentLang()}:${currentRegion()}:`;
+const prefix = () => `aurora:card:v8:${currentLang()}:${currentRegion()}:`;
 const TTL_MS = 24 * 60 * 60 * 1000;
 
 const keyFor = (mediaType: string, id: number) => `${prefix()}${mediaType}:${id}`;

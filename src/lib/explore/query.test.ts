@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildExploreParams, searchTerm, withoutListed } from './query';
+import { buildExploreParams, searchTerm, withoutDuplicates, withoutListed } from './query';
 
 const filters = { category: 'all', streamings: 'all' } as const;
 
@@ -43,6 +43,29 @@ describe('withoutListed', () => {
 
   it('sem conjunto, devolve tudo', () => {
     expect(withoutListed(items, null)).toBe(items);
+  });
+});
+
+describe('withoutDuplicates', () => {
+  const movie1 = { mediaType: 'movie', id: 1 };
+  const tv1 = { mediaType: 'tv', id: 1 };
+  const movie2 = { mediaType: 'movie', id: 2 };
+
+  it('tira o que já está na tela, mantendo a ordem', () => {
+    expect(withoutDuplicates([movie2, movie1, tv1], [movie1])).toEqual([movie2, tv1]);
+  });
+
+  it('tira repetidos dentro da própria página, ficando com o primeiro', () => {
+    const again = { ...movie1 };
+    expect(withoutDuplicates([movie1, movie2, again])).toEqual([movie1, movie2]);
+  });
+
+  it('filme e série com o mesmo id são títulos diferentes', () => {
+    expect(withoutDuplicates([movie1, tv1])).toEqual([movie1, tv1]);
+  });
+
+  it('página só de repetidos vira lista vazia', () => {
+    expect(withoutDuplicates([movie1, movie2], [movie1, movie2])).toEqual([]);
   });
 });
 

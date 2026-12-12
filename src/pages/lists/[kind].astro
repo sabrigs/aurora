@@ -34,16 +34,16 @@ const name = tr(`list.${kind}`);
 		<!-- Mesmo card da página Explore, sem o botão de adicionar (o título já está na lista). -->
 		<template id="card-template">
 			<article class="title-card" role="listitem">
-				<div class="title-card__media" aria-hidden="true"><img class="title-card__backdrop" alt="" decoding="async" /><div class="title-card__blur"><img alt="" decoding="async" /></div></div>
+				<div class="title-card__media" aria-hidden="true"><img class="title-card__backdrop" alt="" decoding="async" /></div>
 				<a class="title-card__cover" href="/"></a>
+				<div class="title-card__details">
+					<span class="title-card__status" hidden></span>
+					<p class="title-card__meta"></p>
+					<p class="title-card__progress" hidden></p>
+				</div>
 				<div class="title-card__info">
-					<img class="title-card__poster" alt="" loading="lazy" decoding="async" hidden />
-					<div class="title-card__text">
-						<span class="title-card__status" hidden></span>
-						<h2 class="title-card__title"></h2>
-						<p class="title-card__meta"></p>
-						<p class="title-card__progress" hidden></p>
-					</div>
+					<h2 class="title-card__title"></h2>
+					<img class="title-card__logo" alt="" decoding="async" hidden />
 				</div>
 				<div class="title-card__providers" hidden></div>
 			</article>
@@ -57,8 +57,7 @@ const name = tr(`list.${kind}`);
 		import { fetchAiredEpisodes } from '../../lib/lists/series-flows';
 		import { getListItems, type ListItem, type SystemKind } from '../../lib/lists/store';
 		import { getUserStreamings, type StreamingRow } from '../../lib/lists/streamings';
-		import { posterUrl } from '../../lib/tmdb/images';
-		import { backdropUrl, setCardBackdrop } from '../../lib/tmdb/card-image';
+		import { setCardCover } from '../../lib/tmdb/card-cover';
 		import { readCardSummary, writeCardSummary, type CardSummary } from '../../lib/tmdb/card-cache';
 		import { setCardMeta, setCardProviders, setCardStatus } from '../../lib/tmdb/format';
 		import { enableDragScroll } from '../../lib/ui/drag-scroll';
@@ -187,22 +186,16 @@ const name = tr(`list.${kind}`);
 			const cover = node.querySelector<HTMLAnchorElement>('.title-card__cover')!;
 			cover.href = `/title/${item.mediaType}/${item.tmdbId}`;
 			cover.setAttribute('aria-label', item.title);
-			// Título e pôster no idioma da interface: do cache local se já vieram da TMDB; senão, os que ficaram
-			// salvos na lista, trocados assim que o resumo do título chega.
+			// Título no idioma da interface: do cache local se já veio da TMDB; senão, o que ficou salvo na lista,
+			// trocado assim que o resumo do título chega.
 			const cachedSummary = readCardSummary(item.mediaType, item.tmdbId);
-			const posterImg = node.querySelector<HTMLImageElement>('.title-card__poster')!;
 			const titleEl = node.querySelector<HTMLElement>('.title-card__title')!;
-			const showTitle = (title: string | undefined, posterPath: string | null | undefined) => {
+			const showTitle = (title: string | undefined) => {
 				const name = title || item.title;
 				titleEl.textContent = name;
 				cover.setAttribute('aria-label', name);
-				const src = posterUrl(posterPath ?? item.posterPath, 'w185');
-				if (src) {
-					if (posterImg.getAttribute('src') !== src) posterImg.src = src;
-					posterImg.hidden = false;
-				}
 			};
-			showTitle(cachedSummary?.title, cachedSummary?.posterPath);
+			showTitle(cachedSummary?.title);
 
 			const meta = node.querySelector<HTMLElement>('.title-card__meta')!;
 			setCardMeta(meta, { mediaType: item.mediaType });
@@ -222,9 +215,18 @@ const name = tr(`list.${kind}`);
 			// Os primeiros cards carregam já; os demais, quando chegam perto da tela.
 			const eager = index < 6;
 			void loadSummary(item).then((summary) => {
-				setCardBackdrop(node, backdropUrl(summary?.backdropPath ?? null, item.posterPath), eager);
+				setCardCover(
+					node,
+					{
+						backdropPath: summary?.backdropPath ?? null,
+						posterPath: item.posterPath,
+						logoPath: summary?.logoPath,
+						logoPaths: summary?.logoPaths,
+					},
+					eager,
+				);
 				if (!summary) return;
-				showTitle(summary.title, summary.posterPath);
+				showTitle(summary.title);
 				setCardMeta(meta, { mediaType: item.mediaType, ...summary });
 				setCardStatus(node.querySelector<HTMLElement>('.title-card__status')!, item.mediaType, summary.status);
 				setCardProviders(node.querySelector<HTMLElement>('.title-card__providers')!, summary.providers);
@@ -399,24 +401,6 @@ const name = tr(`list.${kind}`);
 		background-color: var(--color-border-strong);
 	}
 
-	/* Nas listas os cards são mais baixos que no Explore: o título já está na lista, o foco é folhear.
-	   220px em telas largas; quando o card fica estreito, o texto quebra mais e precisa de mais altura. */
-	.list .title-card {
-		height: 300px;
-	}
-
-	@media (min-width: 1280px) {
-		.list .title-card {
-			height: 240px;
-		}
-	}
-
-	@media (min-width: 1400px) {
-		.list .title-card {
-			height: 220px;
-		}
-	}
-
 	.empty {
 		margin: 32px 0;
 		text-align: center;
@@ -444,16 +428,16 @@ const name = tr(`list.${kind}`);
 		cursor: pointer;
 	}
 
-	/* Cards: 3 colunas no desktop, 2 no tablet e 1 no mobile, com 16px de gap. */
-	/* 3 colunas ocupando a largura total (largura adaptável, altura fixa, ver title-card.css); 2 no tablet e 1 no mobile. */
+	/* Mesmo grid da Home (listas, festivais e Explore): 4 colunas ocupando a largura total (os cards mantêm 16:9,
+	   ver title-card.css), 2 até 1279px e 1 no mobile, com 16px de gap. */
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 16px;
 		width: 100%;
 	}
 
-	@media (max-width: 1023px) {
+	@media (max-width: 1279px) {
 		.grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}

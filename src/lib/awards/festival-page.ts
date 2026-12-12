@@ -4,10 +4,9 @@ import { supabase } from '../supabase.js';
 import { apiFetch } from '../api';
 import { releaseGate } from '../auth/gate';
 import { initAddStatus } from '../lists/add-status';
-import { backdropUrl, setCardBackdrop } from '../tmdb/card-image';
+import { setCardCover } from '../tmdb/card-cover';
 import { readCardSummary, writeCardSummary, type CardSummary } from '../tmdb/card-cache';
 import { setCardMeta, setCardProviders } from '../tmdb/format';
-import { posterUrl } from '../tmdb/images';
 import type { AwardItem } from './types';
 
 let observer: IntersectionObserver | null = null;
@@ -61,16 +60,18 @@ export async function initFestivalSections() {
     card.querySelector<HTMLElement>('.title-card__title')!.textContent = title;
     card.querySelector<HTMLAnchorElement>('.title-card__cover')!.setAttribute('aria-label', title);
 
-    const poster = card.querySelector<HTMLImageElement>('.title-card__poster')!;
-    const src = posterUrl(posterPath, 'w185');
-    if (src) {
-      poster.src = src;
-      poster.hidden = false;
-    }
-
     setCardMeta(card.querySelector<HTMLElement>('.title-card__meta')!, { mediaType, ...(summary ?? {}) });
     setCardProviders(card.querySelector<HTMLElement>('.title-card__providers')!, summary?.providers);
-    setCardBackdrop(card, backdropUrl(summary?.backdropPath ?? null, posterPath), true);
+    setCardCover(
+      card,
+      {
+        backdropPath: summary?.backdropPath ?? null,
+        posterPath,
+        logoPath: summary?.logoPath,
+        logoPaths: summary?.logoPaths,
+      },
+      true,
+    );
 
     // O botão Add precisa do título para gravar na lista: sem ele (falha da TMDB), o card fica sem o botão.
     if (title) {

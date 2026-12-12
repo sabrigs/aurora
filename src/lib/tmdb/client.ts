@@ -49,10 +49,12 @@ async function request<T>(url: URL, path: string): Promise<T> {
 export async function tmdbFetch<T>(
   path: string,
   params: Record<string, QueryValue> = {},
+  // Sem `language`: a TMDB não filtra por idioma (usado nas imagens, que existem em vários idiomas).
+  options: { anyLanguage?: boolean } = {},
 ): Promise<T> {
   const url = new URL(`${BASE_URL}${path}`);
   // Idioma da interface: a TMDB devolve título, sinopse e gêneros traduzidos quando existem (senão, o original).
-  url.searchParams.set('language', tmdbLanguage(requestLang()));
+  if (!options.anyLanguage) url.searchParams.set('language', tmdbLanguage(requestLang()));
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) {
       url.searchParams.set(key, String(value));

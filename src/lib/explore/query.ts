@@ -27,6 +27,18 @@ export const buildExploreParams = (options: {
 export const withoutListed = <T extends { mediaType: string; id: number }>(items: T[], listed: Set<string> | null): T[] =>
   listed ? items.filter((item) => !listed.has(`${item.mediaType}:${item.id}`)) : items;
 
+// A TMDB repete títulos entre as páginas de "trending" e de busca (a lista muda entre uma página e outra): fica só a
+// primeira aparição, contando também o que já está na tela (`shown`). Tipo e id juntos: filme e série podem ter o mesmo id.
+export const withoutDuplicates = <T extends { mediaType: string; id: number }>(items: T[], shown: readonly T[] = []): T[] => {
+  const seen = new Set(shown.map((item) => `${item.mediaType}:${item.id}`));
+  return items.filter((item) => {
+    const key = `${item.mediaType}:${item.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 // Texto digitado na busca → termo a pesquisar. `null` = ainda não pesquisar (1 caractere só).
 export const searchTerm = (raw: string): string | null => {
   const query = raw.trim();
