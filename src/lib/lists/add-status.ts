@@ -16,6 +16,13 @@ import {
 import { TITLE_STATUS_EVENT } from '../events';
 import { menuFor, type ActionKey } from './rules';
 import { SERIES_INTERCEPTS } from './series-flows';
+import {
+  addToSharedList,
+  createSharedList,
+  getSharedLists,
+  getSharedListsWithTitle,
+} from './shared';
+import { sharedListError } from './shared-rules';
 import { WebHaptics } from 'web-haptics';
 import { enableLightDismiss, openPopover } from '../ui/popover';
 import { t, type MessageKey } from '../i18n';
@@ -33,8 +40,15 @@ const ICONS = {
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5" />'),
   play: svg('<path d="M8 5.5v13l10.5-6.5z" />'),
   heart: svg('<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z" />'),
+  listPlus: svg('<path d="M4 7h11M4 12h7M4 17h7M17 14v6M14 17h6" />'),
+  plus: svg('<path d="M12 5v14M5 12h14" />'),
   heartBroken: svg('<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z" /><path d="M12 7.4l-2 3.6 3 2-1.5 3.5" />'),
 } as const;
+
+const CHEVRON =
+  '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" class="chevron"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const BACK =
+  '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 type Action = (ref: TitleRef, status: Set<SystemKind>) => Promise<void>;
 
@@ -98,7 +112,11 @@ export const initAddStatus = async (root: HTMLElement) => {
     badge.classList.remove('is-open');
   });
 
+  // Último status mostrado: o "voltar" da lista de listas compartilhadas reconstrói o menu principal com ele.
+  let lastStatus = new Set<SystemKind>();
+
   const render = (status: Set<SystemKind>, justAdded = false) => {
+    lastStatus = status;
     const added = status.size > 0;
     addButton.hidden = added;
     badge.hidden = !added;
@@ -126,6 +144,112 @@ export const initAddStatus = async (root: HTMLElement) => {
         button.querySelector('span')!.textContent = t(ACTIONS[key].label);
         button.addEventListener('click', () => runAction(key, status));
         return button;
+      }),
+      addToListItem(),
+    );
+  };
+
+  // "Adicionar à lista ›": abre, dentro do mesmo dropdown, as listas compartilhadas (como "Add to playlist" do Spotify).
+  const addToListItem = () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'menu-item';
+    button.innerHTML = `${ICONS.listPlus}<span></span>${CHEVRON}`;
+    button.querySelector('span')!.textContent = t('shared.addToList');
+    button.addEventListener('click', () => void showSharedLists());
+    return button;
+  };
+
+  const showSharedLists = async () => {
+    const message = document.createElement('p');
+    message.className = 'menu-section-title';
+    message.setAttribute('role', 'alert');
+    message.hidden = true;
+    const fail = (key: MessageKey) => {
+      message.textContent = t(key);
+      message.hidden = false;
+    };
+
+    const header = document.createElement('div');
+    header.className = 'menu-subheader';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'menu-back';
+    back.setAttribute('aria-label', t('nav.back'));
+    back.innerHTML = BACK;
+    back.addEventListener('click', () => render(lastStatus));
+    const heading = document.createElement('strong');
+    heading.textContent = t('shared.addToList');
+    header.append(back, heading);
+
+    itemsBox.replaceChildren(header, message);
+
+    let lists: Awaited<ReturnType<typeof getSharedLists>>;
+    let containing: Set<string>;
+    try {
+      [lists, containing] = await Promise.all([getSharedLists(), getSharedListsWithTitle(ref)]);
+    } catch (error) {
+      console.error(error);
+      fail('shared.addError');
+      return;
+    }
+
+    const markAdded = (row: HTMLButtonElement) => {
+      row.classList.add('menu-item--selected');
+      row.disabled = true;
+      row.title = t('shared.alreadyIn');
+    };
+
+    // Título repetido não entra: o banco recusa (unique) e a tela já mostra a lista marcada e desabilitada.
+    const add = async (row: HTMLButtonElement, listId: string) => {
+      message.hidden = true;
+      haptics.trigger('success');
+      row.disabled = true;
+      try {
+        await addToSharedList(listId, ref);
+        markAdded(row);
+      } catch (error) {
+        console.error(error);
+        const kind = sharedListError(error);
+        if (kind === 'already_in_list') markAdded(row);
+        else {
+          row.disabled = false;
+          fail(kind === 'shared_list_full' ? 'shared.listFull' : 'shared.addError');
+        }
+      }
+    };
+
+    const create = document.createElement('button');
+    create.type = 'button';
+    create.className = 'menu-item';
+    create.innerHTML = `${ICONS.plus}<span></span>`;
+    create.querySelector('span')!.textContent = t('shared.newList');
+    create.addEventListener('click', async () => {
+      message.hidden = true;
+      haptics.trigger('success');
+      create.disabled = true;
+      try {
+        const listId = await createSharedList(t('shared.defaultName'));
+        await addToSharedList(listId, ref);
+        await showSharedLists();
+      } catch (error) {
+        console.error(error);
+        create.disabled = false;
+        fail(sharedListError(error) === 'too_many_lists' ? 'shared.tooMany' : 'shared.createError');
+      }
+    });
+
+    itemsBox.append(
+      create,
+      ...lists.map((list) => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'menu-item menu-item--option';
+        row.append(document.createElement('span'));
+        row.querySelector('span')!.textContent = list.name;
+        if (containing.has(list.id)) markAdded(row);
+        else row.addEventListener('click', () => void add(row, list.id));
+        return row;
       }),
     );
   };

@@ -320,3 +320,48 @@ dialog.popover.confirm::backdrop {
   opacity: 0.6;
   cursor: wait;
 }
+
+/* Diálogos fixos de uma tela (editar lista, convidar, pessoas): centralizados no desktop e bottom sheet no mobile,
+   com o mesmo visual do diálogo de confirmação (títulos, textos e botões usam as classes .confirm-*). */
+dialog.popover.panel[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+dialog.popover.panel::backdrop {
+  background: #00000080;
+}
+
+@media (min-width: 768px) {
+  dialog.popover.panel {
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    width: min(420px, calc(100vw - 32px));
+    padding: 24px;
+  }
+}
+
+/* Cabeçalho de uma tela dentro do dropdown, com botão de voltar (ex.: "Adicionar à lista"). */
+.menu-subheader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 4px 12px;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.menu-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 0;
+  background-color: var(--color-surface-hover);
+  color: var(--color-text);
+  cursor: pointer;
+}

@@ -9,6 +9,7 @@ import Layout from '../../layouts/Layout.astro';
 
     <script>
       import { supabase } from '../../lib/supabase.js';
+      import { afterLoginPath } from '../../lib/lists/invite';
 
       const message = document.querySelector<HTMLElement>('#message')!;
 
@@ -27,7 +28,7 @@ import Layout from '../../layouts/Layout.astro';
             .eq('user_id', data.session.user.id)
             .single();
 
-          window.location.replace(profile?.onboarding_completed ? '/' : '/onboarding');
+          window.location.replace(profile?.onboarding_completed ? afterLoginPath('/') : '/onboarding');
           return;
         }
 

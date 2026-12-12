@@ -54,6 +54,7 @@ const backdrop = imageUrl(backdropPath, 'w1280') ?? FALLBACK_BACKDROP;
 	<script>
 		import { supabase } from '../lib/supabase.js';
 		import { t } from '../lib/i18n';
+		import { afterLoginPath } from '../lib/lists/invite';
 
 		const form = document.getElementById('login-form') as HTMLFormElement;
 		const emailInput = document.getElementById('input-email') as HTMLInputElement;
@@ -65,7 +66,7 @@ const backdrop = imageUrl(backdropPath, 'w1280') ?? FALLBACK_BACKDROP;
 
 		// Quem já está conectado (ex.: caiu aqui ao reabrir o app) segue direto para a Home.
 		void supabase.auth.getSession().then(({ data }) => {
-			if (data.session) window.location.replace('/');
+			if (data.session) window.location.replace(afterLoginPath('/'));
 		});
 
 		const showError = (message: string) => {

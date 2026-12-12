@@ -19,6 +19,42 @@ export interface ChangelogVersion {
 
 export const versions: ChangelogVersion[] = [
   {
+    version: 'v8',
+    date: '2026-12-12',
+    model: 'Claude Sonnet 5.5',
+    cost: '—',
+    headline: 'Lists for two (or more)',
+    intro:
+      'Create a shared list, send the link to your friends and build it together: everyone who joins can add titles, like collaborators on a Spotify playlist.',
+    sections: [
+      {
+        kind: 'New',
+        items: [
+          {
+            title: 'Shared lists',
+            text: 'A new card in My lists, “Create a shared list”, opens a list you can rename and share. You’re its admin: you can remove people and delete the list.',
+          },
+          {
+            title: 'Invite link',
+            text: 'Every shared list has its own link. Whoever opens it joins the list, which appears in their My lists right away. If you want to close the door, generate a new link and the old one stops working.',
+          },
+          {
+            title: 'See who’s in the list',
+            text: 'The list shows the names of everyone who joined, and the admin can remove anyone from there.',
+          },
+          {
+            title: 'Add to list',
+            text: 'The dropdown on any title now has “Add to list”, with your shared lists to pick from. A title can’t be added twice to the same list.',
+          },
+          {
+            title: 'Who added it',
+            text: 'Each card in a shared list carries a small badge with the initial of the person who added the title.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: 'v7',
     date: '2026-12-12',
     model: 'Claude Sonnet 5.5',

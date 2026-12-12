@@ -45,7 +45,7 @@ const redirectIfNeeded = async () => {
 
 // Pôster no idioma da interface. Em inglês vale o que ficou salvo na lista; em outro idioma, o pôster vem da TMDB
 // (cache local primeiro). Se não houver pôster traduzido, fica o que está salvo; nada é trocado à mão.
-const applyPoster = (slot: HTMLElement, posterPath: string | null) => {
+export const applyPoster = (slot: HTMLElement, posterPath: string | null) => {
   const poster = posterUrl(posterPath, 'w185');
   slot.classList.remove('poster--loading');
   if (poster) {
@@ -57,7 +57,7 @@ const applyPoster = (slot: HTMLElement, posterPath: string | null) => {
   }
 };
 
-const localizePoster = (slot: HTMLElement, item: ListSummary['recent'][number]) => {
+export const localizePoster = (slot: HTMLElement, item: ListSummary['recent'][number]) => {
   const cached = readCardSummary(item.mediaType, item.tmdbId);
   if (cached) {
     if (cached.posterPath) applyPoster(slot, cached.posterPath);

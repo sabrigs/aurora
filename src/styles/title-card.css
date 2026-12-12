@@ -169,7 +169,7 @@
 }
 
 /* Não passa por baixo do botão Add (ou do badge) no canto superior direito. */
-.title-card:has(.add-status) .title-card__details {
+.title-card:is(:has(.add-status), :has(.title-card__remove)) .title-card__details {
 	right: 120px;
 }
 
@@ -338,6 +338,109 @@
 
 	.title-card:hover .add-status .add-button,
 	.title-card:focus-within .add-status .add-button {
+		opacity: 1;
+		pointer-events: auto;
+	}
+}
+
+/* Grade dos cards de título: 4 colunas ocupando a largura total (os cards mantêm 16:9), 2 até 1279px e 1 no mobile. */
+.title-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 16px;
+	width: 100%;
+}
+
+@media (max-width: 1279px) {
+	.title-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 767px) {
+	.title-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Listas compartilhadas: bolinha com a inicial de quem adicionou o título, no canto inferior esquerdo
+   (o logotipo fica no centro e os streamings no canto direito). Mesmo vidro fosco dos streamings. */
+.title-card__adder {
+	position: absolute;
+	left: 16px;
+	bottom: 16px;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background-color: #00000055;
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+	color: #fff;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1;
+	pointer-events: none;
+}
+
+/* O logotipo também não passa por baixo da bolinha: a folga é igual dos dois lados (como nos streamings). */
+.title-card:has(.title-card__adder) .title-card__info {
+	left: 64px;
+	right: 64px;
+}
+
+.title-card.has-providers:has(.title-card__adder) .title-card__info {
+	left: calc(16px + max(var(--providers-w, 0px), 40px) + 8px);
+	right: calc(16px + max(var(--providers-w, 0px), 40px) + 8px);
+}
+
+/* Remover da lista compartilhada: círculo no canto superior direito, igual ao botão Add. */
+.title-card__remove {
+	position: absolute;
+	top: 16px;
+	right: 16px;
+	z-index: 3;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background-color: #00000055;
+	-webkit-backdrop-filter: blur(8px);
+	backdrop-filter: blur(8px);
+	color: #fff;
+	cursor: pointer;
+}
+
+.title-card__remove:hover {
+	background-color: #00000077;
+}
+
+.title-card__remove:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.title-card__remove[hidden] {
+	display: none;
+}
+
+@media (hover: hover) and (min-width: 768px) {
+	.title-card .title-card__remove {
+		opacity: 0;
+		pointer-events: none;
+		transition: opacity 200ms ease, background-color 150ms ease;
+	}
+
+	.title-card:hover .title-card__remove,
+	.title-card:focus-within .title-card__remove {
 		opacity: 1;
 		pointer-events: auto;
 	}

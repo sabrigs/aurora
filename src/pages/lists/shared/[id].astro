@@ -1,0 +1,362 @@
+---
+import AppLayout from '../../../layouts/AppLayout.astro';
+import InputField from '../../../components/ui/InputField.astro';
+import { serverT } from '../../../lib/i18n';
+
+const tr = serverT(Astro.locals);
+
+// O id é um UUID (gerado no banco); qualquer outra coisa volta para My lists.
+const id = Astro.params.id ?? '';
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+	return Astro.redirect('/lists');
+}
+---
+
+<AppLayout fullWidth requireAuth flushTop headerTitle={tr('shared.defaultName')}>
+	<section class="shared" data-list-id={id}>
+		<header class="shared__head">
+			<div class="shared__text">
+				<div class="shared__title">
+					<h1 class="section-title" id="list-name"></h1>
+					<button type="button" class="icon-action icon-action--small" id="edit-open" aria-label={tr('shared.editDetails')} title={tr('shared.editDetails')} hidden>
+						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></svg>
+					</button>
+				</div>
+				<button type="button" class="people" id="people-open" aria-label={tr('shared.people.open')} hidden>
+					<span class="people__avatars" id="people-avatars" aria-hidden="true"></span>
+					<span class="people__names" id="people-names"></span>
+				</button>
+			</div>
+			<div class="shared__actions">
+				<button type="button" class="icon-action" id="invite-open" aria-label={tr('shared.invite')} title={tr('shared.invite')} hidden>
+					<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5" /><path d="M19 7.5v6M16 10.5h6" /></svg>
+				</button>
+				<button type="button" class="icon-action" id="more-open" aria-haspopup="dialog" aria-label={tr('shared.more')} title={tr('shared.more')} hidden>
+					<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+				</button>
+			</div>
+		</header>
+
+		<div id="state" class="empty" hidden>
+			<p id="state-text"></p>
+			<a class="cta" href="/lists">{tr('shared.goToLists')}</a>
+		</div>
+
+		<div id="empty-list" class="empty" hidden>
+			<p>{tr('shared.empty')}</p>
+		</div>
+
+		<div id="grid" class="title-grid" role="list"></div>
+
+		<!-- Mesmo card das outras listas, com a inicial de quem adicionou e o botão de remover. -->
+		<template id="card-template">
+			<article class="title-card" role="listitem">
+				<div class="title-card__media" aria-hidden="true"><img class="title-card__backdrop" alt="" decoding="async" /></div>
+				<a class="title-card__cover" href="/"></a>
+				<div class="title-card__details">
+					<span class="title-card__status" hidden></span>
+					<p class="title-card__meta"></p>
+				</div>
+				<div class="title-card__info">
+					<h2 class="title-card__title"></h2>
+					<img class="title-card__logo" alt="" decoding="async" hidden />
+				</div>
+				<div class="title-card__providers" hidden></div>
+				<span class="title-card__adder" role="img"></span>
+				<button type="button" class="title-card__remove" hidden>
+					<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
+				</button>
+			</article>
+		</template>
+
+		<!-- Menu "…" (ancorado no desktop, bottom sheet no mobile). -->
+		<dialog class="popover" id="more-menu" aria-label={tr('shared.more')}>
+			<div class="menu" id="more-items"></div>
+		</dialog>
+
+		<!-- Editar detalhes: só o nome. -->
+		<dialog class="popover panel" id="edit-dialog" aria-labelledby="edit-title">
+			<form id="edit-form" novalidate>
+				<h2 class="confirm-title" id="edit-title">{tr('shared.editDetails')}</h2>
+				<div class="field">
+					<InputField id="edit-name" name="name" type="text" maxlength="60" placeholder={tr('shared.name')} aria-label={tr('shared.name')} autocomplete="off" required />
+				</div>
+				<p class="confirm-error" id="edit-error" role="alert" hidden></p>
+				<div class="confirm-actions">
+					<button type="button" class="confirm-button" id="edit-cancel">{tr('common.cancel')}</button>
+					<button type="submit" class="confirm-button confirm-button--primary" id="edit-save">{tr('shared.save')}</button>
+				</div>
+			</form>
+		</dialog>
+
+		<!-- Convidar: link com copiar/compartilhar; o admin também gera um novo link. -->
+		<dialog class="popover panel" id="invite-dialog" aria-labelledby="invite-title">
+			<h2 class="confirm-title" id="invite-title">{tr('shared.inviteTitle')}</h2>
+			<p class="confirm-body">{tr('shared.inviteText')}</p>
+			<div class="field">
+				<InputField id="invite-link" type="text" readonly aria-label={tr('shared.inviteTitle')} />
+			</div>
+			<p class="confirm-error" id="invite-error" role="alert" hidden></p>
+			<div class="confirm-actions">
+				<button type="button" class="confirm-button confirm-button--primary" id="invite-copy">{tr('shared.copyLink')}</button>
+				<button type="button" class="confirm-button" id="invite-share" hidden>{tr('shared.shareLink')}</button>
+			</div>
+			<div class="invite-renew" id="invite-renew" hidden>
+				<button type="button" class="link-button" id="invite-new">{tr('shared.newLink')}</button>
+				<p class="confirm-body">{tr('shared.newLinkHint')}</p>
+			</div>
+		</dialog>
+
+		<!-- Pessoas da lista (com "Remover" para o admin). -->
+		<dialog class="popover panel" id="people-dialog" aria-labelledby="people-title">
+			<h2 class="confirm-title" id="people-title">{tr('shared.peopleTitle')}</h2>
+			<ul class="member-list" id="member-list"></ul>
+			<div class="confirm-actions">
+				<button type="button" class="confirm-button" id="people-close">{tr('common.close')}</button>
+			</div>
+		</dialog>
+	</section>
+
+	<script>
+		import { initSharedListPage } from '../../../lib/lists/shared-page';
+
+		// A navegação troca a página sem recarregar o script: monta a tela a cada visita.
+		document.addEventListener('astro:page-load', () => {
+			const root = document.querySelector<HTMLElement>('.shared');
+			if (root) void initSharedListPage(root);
+		});
+	</script>
+</AppLayout>
+
+<style is:global>
+	.shared {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		/* Mesmo respiro do topo das outras telas com título. */
+		padding-top: 16px;
+	}
+
+	.shared__head {
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 16px;
+	}
+
+	.shared__text {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.shared__title {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.shared__title h1 {
+		overflow-wrap: anywhere;
+	}
+
+	.shared__actions {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		flex: 0 0 auto;
+	}
+
+	.icon-action {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 auto;
+		width: 48px;
+		height: 48px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background-color: var(--color-surface-raised);
+		color: var(--color-text);
+		cursor: pointer;
+		transition: background-color 150ms ease;
+	}
+
+	.icon-action:hover {
+		background-color: var(--color-surface-hover);
+	}
+
+	.icon-action--small {
+		width: 32px;
+		height: 32px;
+	}
+
+	.icon-action[hidden],
+	.people[hidden] {
+		display: none;
+	}
+
+	/* Mobile: o nome fica na navbar (o título da página é só para leitores de tela), então o lápis ao lado dele
+	   não tem a quem se juntar. O admin edita pelo menu "…". */
+	@media (max-width: 767px) {
+		#edit-open {
+			display: none;
+		}
+	}
+
+	/* Quem está na lista: bolinhas com as iniciais e os nomes. */
+	.people {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+		max-width: 100%;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-text-muted);
+		font: inherit;
+		font-size: 0.9375rem;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.people:hover {
+		color: var(--color-text);
+	}
+
+	.people__avatars {
+		display: inline-flex;
+		flex: 0 0 auto;
+	}
+
+	.people__names {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.avatar-dot {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 auto;
+		box-sizing: border-box;
+		width: 28px;
+		height: 28px;
+		border-radius: 50%;
+		border: 2px solid var(--color-bg);
+		background-color: var(--color-selected);
+		color: var(--color-on-solid);
+		font-size: 0.8125rem;
+		font-weight: 600;
+		line-height: 1;
+	}
+
+	.people__avatars .avatar-dot + .avatar-dot {
+		margin-left: -8px;
+	}
+
+	.shared .empty {
+		margin: 32px 0;
+		text-align: center;
+		color: var(--color-text-muted);
+	}
+
+	.shared .cta {
+		display: inline-block;
+		margin-top: 12px;
+		padding: 10px 18px;
+		border-radius: 999px;
+		background-color: var(--color-solid);
+		color: var(--color-on-solid);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.shared .field {
+		margin-top: 8px;
+	}
+
+	.link-button {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-text);
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	.link-button:disabled {
+		opacity: 0.6;
+		cursor: wait;
+	}
+
+	.invite-renew {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin-top: 16px;
+	}
+
+	.invite-renew .confirm-body {
+		font-size: 0.875rem;
+	}
+
+	/* Lista de pessoas. */
+	.member-list {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		margin: 8px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.member-row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 0;
+	}
+
+	.member-row .avatar-dot {
+		width: 36px;
+		height: 36px;
+		border: 0;
+		font-size: 1rem;
+	}
+
+	.member-row__name {
+		flex: 1 1 auto;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.member-row__role {
+		flex: 0 0 auto;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background-color: var(--color-surface-hover);
+		color: var(--color-text-muted);
+		font-size: 0.8125rem;
+	}
+
+	.member-row__remove {
+		flex: 0 0 auto;
+		padding: 6px 12px;
+		border: 1px solid var(--color-border-strong);
+		border-radius: 999px;
+		background: none;
+		color: var(--color-text);
+		font: inherit;
+		font-size: 0.875rem;
+		cursor: pointer;
+	}
+
+	.member-row__remove:hover {
+		background-color: var(--color-surface-hover);
+	}
+</style>

@@ -2,6 +2,8 @@
 
 // Alguma lista do usuário mudou (título adicionado, movido ou removido).
 export const LISTS_CHANGED_EVENT = 'aurora:lists-changed';
+// Uma lista compartilhada mudou (criada, renomeada, apagada, com título novo ou com outra pessoa).
+export const SHARED_LISTS_CHANGED_EVENT = 'aurora:shared-lists-changed';
 // O status de uma série mudou pelo progresso dos episódios (detail: { tmdbId, mediaType }).
 export const TITLE_STATUS_EVENT = 'aurora:title-status-changed';
 // O progresso de episódios de uma série mudou (detail: { tmdbId }).

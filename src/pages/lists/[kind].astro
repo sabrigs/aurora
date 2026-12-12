@@ -57,9 +57,7 @@ const name = tr(`list.${kind}`);
 		import { fetchAiredEpisodes } from '../../lib/lists/series-flows';
 		import { getListItems, type ListItem, type SystemKind } from '../../lib/lists/store';
 		import { getUserStreamings, type StreamingRow } from '../../lib/lists/streamings';
-		import { setCardCover } from '../../lib/tmdb/card-cover';
-		import { readCardSummary, writeCardSummary, type CardSummary } from '../../lib/tmdb/card-cache';
-		import { setCardMeta, setCardProviders, setCardStatus } from '../../lib/tmdb/format';
+		import { buildTitleCard, loadCardSummary as loadSummary } from '../../lib/lists/title-card';
 		import { enableDragScroll } from '../../lib/ui/drag-scroll';
 		import { t } from '../../lib/i18n';
 		import { isReturningVisit, loadScreenState, onLeave, saveScreenState } from '../../lib/ui/navigation';
@@ -147,29 +145,6 @@ const name = tr(`list.${kind}`);
 
 		const cardTemplate = document.getElementById('card-template') as HTMLTemplateElement;
 
-		// Backdrop e nota de cada título, buscados uma vez e reaproveitados.
-		// Usa o cache local (localStorage) antes de ir à API: o card já nasce completo, sem trocar de imagem.
-		const summaries = new Map<string, Promise<CardSummary | null>>();
-		const loadSummary = (item: ListItem) => {
-			const key = `${item.mediaType}:${item.tmdbId}`;
-			if (!summaries.has(key)) {
-				const cached = readCardSummary(item.mediaType, item.tmdbId);
-				summaries.set(
-					key,
-					cached
-						? Promise.resolve(cached)
-						: apiFetch(`/api/titles/${item.mediaType}/${item.tmdbId}`)
-								.then((response) => (response.ok ? (response.json() as Promise<CardSummary>) : null))
-								.then((summary) => {
-									if (summary) writeCardSummary(item.mediaType, item.tmdbId, summary);
-									return summary;
-								})
-								.catch(() => null),
-				);
-			}
-			return summaries.get(key)!;
-		};
-
 		// Em "Watching", cada série mostra quantos episódios já viu e qual é o próximo.
 		const seriesProgress = async (item: ListItem) => {
 			const [aired, watched] = await Promise.all([fetchAiredEpisodes(item.tmdbId), getWatchedEpisodes(item.tmdbId)]);
@@ -182,23 +157,7 @@ const name = tr(`list.${kind}`);
 		};
 
 		const renderCard = (item: ListItem, index: number) => {
-			const node = cardTemplate.content.firstElementChild!.cloneNode(true) as HTMLElement;
-			const cover = node.querySelector<HTMLAnchorElement>('.title-card__cover')!;
-			cover.href = `/title/${item.mediaType}/${item.tmdbId}`;
-			cover.setAttribute('aria-label', item.title);
-			// Título no idioma da interface: do cache local se já veio da TMDB; senão, o que ficou salvo na lista,
-			// trocado assim que o resumo do título chega.
-			const cachedSummary = readCardSummary(item.mediaType, item.tmdbId);
-			const titleEl = node.querySelector<HTMLElement>('.title-card__title')!;
-			const showTitle = (title: string | undefined) => {
-				const name = title || item.title;
-				titleEl.textContent = name;
-				cover.setAttribute('aria-label', name);
-			};
-			showTitle(cachedSummary?.title);
-
-			const meta = node.querySelector<HTMLElement>('.title-card__meta')!;
-			setCardMeta(meta, { mediaType: item.mediaType });
+			const node = buildTitleCard(cardTemplate, item, index);
 
 			if (kind === 'watching' && item.mediaType === 'tv') {
 				const progress = node.querySelector<HTMLElement>('.title-card__progress')!;
@@ -210,27 +169,6 @@ const name = tr(`list.${kind}`);
 					})
 					.catch((error) => console.error(error));
 			}
-
-			// O fundo só entra quando o backdrop é conhecido (sem trocar de pôster para backdrop no meio).
-			// Os primeiros cards carregam já; os demais, quando chegam perto da tela.
-			const eager = index < 6;
-			void loadSummary(item).then((summary) => {
-				setCardCover(
-					node,
-					{
-						backdropPath: summary?.backdropPath ?? null,
-						posterPath: item.posterPath,
-						logoPath: summary?.logoPath,
-						logoPaths: summary?.logoPaths,
-					},
-					eager,
-				);
-				if (!summary) return;
-				showTitle(summary.title);
-				setCardMeta(meta, { mediaType: item.mediaType, ...summary });
-				setCardStatus(node.querySelector<HTMLElement>('.title-card__status')!, item.mediaType, summary.status);
-				setCardProviders(node.querySelector<HTMLElement>('.title-card__providers')!, summary.providers);
-			});
 
 			return node;
 		};

@@ -14,14 +14,27 @@ const tr = serverT(Astro.locals);
 			<ListCard kind="watching" />
 			<ListCard kind="favorites" />
 			<ListCard kind="watched" />
+			<ListCard variant="create" />
 		</div>
+		<p class="create-error" data-create-error role="alert" hidden></p>
+
+		<!-- Modelo dos cards das listas compartilhadas (clonado e preenchido no cliente). -->
+		<template id="shared-card-template"><ListCard variant="shared" /></template>
 	</section>
 
 	<script>
 		import { initListCards } from '../../lib/lists/cards';
+		import { initSharedCards } from '../../lib/lists/shared-cards';
 
 		document.addEventListener('astro:page-load', () => {
-			if (document.querySelector('.all-lists .list-card')) initListCards();
+			if (!document.querySelector('.all-lists .list-card')) return;
+			initListCards();
+			initSharedCards({
+				grid: document.querySelector<HTMLElement>('.all-lists .cards')!,
+				template: document.getElementById('shared-card-template') as HTMLTemplateElement,
+				createButton: document.querySelector<HTMLButtonElement>('[data-create-shared]')!,
+				errorText: document.querySelector<HTMLElement>('[data-create-error]')!,
+			});
 		});
 	</script>
 </AppLayout>
@@ -33,6 +46,11 @@ const tr = serverT(Astro.locals);
 		gap: 16px;
 		/* Mesmo respiro do topo da Home. */
 		padding-top: 16px;
+	}
+
+	.create-error {
+		margin: 0;
+		color: var(--color-danger-text, var(--color-text-muted));
 	}
 
 	/* Grade pronta para mais listas: 4 colunas, 2 no tablet e 1 no mobile. */

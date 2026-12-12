@@ -7,6 +7,37 @@ export interface ChangelogTranslation {
 }
 
 export const changelogPt: Record<string, ChangelogTranslation> = {
+  v8: {
+    headline: 'Listas para dois (ou mais)',
+    intro:
+      'Crie uma lista compartilhada, mande o link para os amigos e montem juntos: quem entra pode adicionar títulos, como os colaboradores de uma playlist do Spotify.',
+    sections: [
+      {
+        items: [
+          {
+            title: 'Listas compartilhadas',
+            text: 'Um novo card em Minhas listas, “Crie uma lista compartilhada”, abre uma lista que você pode renomear e compartilhar. Você é o admin: pode remover pessoas e excluir a lista.',
+          },
+          {
+            title: 'Link de convite',
+            text: 'Cada lista compartilhada tem o próprio link. Quem abrir entra na lista, que já aparece em Minhas listas. Se quiser fechar a porta, gere um novo link e o antigo deixa de funcionar.',
+          },
+          {
+            title: 'Veja quem está na lista',
+            text: 'A lista mostra o nome de todo mundo que entrou, e o admin pode remover qualquer pessoa por lá.',
+          },
+          {
+            title: 'Adicionar à lista',
+            text: 'O dropdown de qualquer título agora tem “Adicionar à lista”, com as suas listas compartilhadas para escolher. Um título não entra duas vezes na mesma lista.',
+          },
+          {
+            title: 'Quem adicionou',
+            text: 'Cada card de uma lista compartilhada traz uma bolinha com a inicial de quem adicionou o título.',
+          },
+        ],
+      },
+    ],
+  },
   v7: {
     headline: 'O melhor dos festivais',
     intro:

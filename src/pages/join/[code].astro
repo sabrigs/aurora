@@ -1,0 +1,118 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { serverT } from '../../lib/i18n';
+import { parseInviteCode } from '../../lib/lists/shared-rules';
+
+const tr = serverT(Astro.locals);
+
+// O link de convite carrega o código da lista; qualquer coisa que não tenha a forma de um código volta para My lists.
+const code = parseInviteCode(Astro.params.code);
+if (!code) {
+	return Astro.redirect('/lists');
+}
+---
+
+<Layout>
+	<main>
+		<section class="join" data-code={code} aria-live="polite">
+			<h1 id="join-text">{tr('shared.joining')}</h1>
+			<a id="join-back" class="cta" href="/lists" hidden>{tr('shared.goToLists')}</a>
+		</section>
+	</main>
+
+	<script>
+		import { supabase } from '../../lib/supabase.js';
+		import { t } from '../../lib/i18n';
+		import { clearInvite, rememberInvite } from '../../lib/lists/invite';
+		import { joinSharedList } from '../../lib/lists/shared';
+		import { sharedListError } from '../../lib/lists/shared-rules';
+
+		const section = document.querySelector<HTMLElement>('.join')!;
+		const code = section.dataset.code!;
+		const text = document.getElementById('join-text')!;
+		const back = document.getElementById('join-back')!;
+
+		const fail = (message: string) => {
+			text.textContent = message;
+			back.hidden = false;
+		};
+
+		async function join() {
+			const { data } = await supabase.auth.getSession();
+			const session = data.session;
+
+			// Sem sessão: guarda o convite, faz o login (e o onboarding, na primeira vez) e volta para cá.
+			if (!session) {
+				rememberInvite(code);
+				window.location.replace('/login');
+				return;
+			}
+
+			const { data: profile } = await supabase
+				.from('profiles')
+				.select('onboarding_completed')
+				.eq('user_id', session.user.id)
+				.single();
+			if (!profile?.onboarding_completed) {
+				rememberInvite(code);
+				window.location.replace('/onboarding');
+				return;
+			}
+
+			try {
+				const listId = await joinSharedList(code);
+				clearInvite();
+				window.location.replace(`/lists/shared/${listId}`);
+			} catch (error) {
+				console.error(error);
+				const kind = sharedListError(error);
+				if (kind === 'invalid_code') clearInvite();
+				fail(kind === 'invalid_code' ? t('shared.joinInvalid') : kind === 'list_full' ? t('shared.joinFull') : t('shared.joinError'));
+			}
+		}
+
+		join().catch((error) => {
+			console.error(error);
+			fail(t('shared.joinError'));
+		});
+	</script>
+</Layout>
+
+<style>
+	main {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 100dvh;
+		padding: 16px;
+		box-sizing: border-box;
+	}
+
+	.join {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 16px;
+		text-align: center;
+	}
+
+	h1 {
+		margin: 0;
+		font-size: 1.25rem;
+		font-weight: 600;
+	}
+
+	.cta {
+		display: inline-block;
+		padding: 10px 18px;
+		border-radius: 999px;
+		background-color: var(--color-solid);
+		color: var(--color-on-solid);
+		font-weight: 600;
+		text-decoration: none;
+	}
+
+	.cta[hidden] {
+		display: none;
+	}
+</style>
