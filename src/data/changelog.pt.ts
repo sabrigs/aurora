@@ -7,6 +7,57 @@ export interface ChangelogTranslation {
 }
 
 export const changelogPt: Record<string, ChangelogTranslation> = {
+  v7: {
+    headline: 'O melhor dos festivais',
+    intro:
+      'Navegue pelo Oscar, Cannes, o Globo de Ouro e o Emmy, e conheça os novos cards: cada título mostra o próprio logotipo sobre o melhor backdrop, com os detalhes a um hover de distância.',
+    sections: [
+      {
+        items: [
+          {
+            title: 'Listas dos festivais',
+            text: 'Uma nova seção na Início com o Oscar, Cannes, o Globo de Ouro e o Emmy. Abra uma para ler sobre o festival e ver os vencedores e indicados, e adicione-os às suas listas direto pelos cards.',
+          },
+          {
+            title: 'Cards com o logotipo do título',
+            text: 'Todo card agora mostra o logotipo do próprio título, centralizado embaixo, sobre o backdrop de maior nota. Sem o nome em texto e sem pôster, no mesmo formato 16:9 dos backdrops.',
+          },
+          {
+            title: 'Logotipos que dá para ler',
+            text: 'Os títulos costumam ter várias versões do logotipo. O Aurora vê qual delas se destaca sobre o backdrop e usa essa, para um logotipo branco nunca sumir numa cena clara.',
+          },
+          {
+            title: 'Detalhes no hover',
+            text: 'A situação, os anos, o gênero e a duração aparecem sobre um backdrop mais escuro quando você passa o mouse no card. Em telas de toque, ficam sempre visíveis, no topo.',
+          },
+        ],
+      },
+      {
+        items: [
+          {
+            title: 'O mesmo grid em todo lugar',
+            text: 'Encontrar novos conteúdos, as suas listas, os festivais e os títulos relacionados agora usam o mesmo grid: quatro cards por linha em telas largas, dois em tablets e um no celular.',
+          },
+          {
+            title: 'Listas mais confiáveis',
+            text: 'Trocar o status de um título, favoritar e concluir a configuração inicial agora salvam em uma única etapa, e não ficam pela metade.',
+          },
+          {
+            title: 'Fontes do próprio Aurora',
+            text: 'O texto aparece mais cedo, já que as fontes não vêm mais de outro site.',
+          },
+        ],
+      },
+      {
+        items: [
+          {
+            title: 'Sem repetidos em Encontrar novos conteúdos',
+            text: 'Os títulos não aparecem mais duas vezes enquanto você rola.',
+          },
+        ],
+      },
+    ],
+  },
   v4: {
     headline: 'Feito para onde você está',
     intro:

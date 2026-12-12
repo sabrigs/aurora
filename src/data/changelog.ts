@@ -19,6 +19,64 @@ export interface ChangelogVersion {
 
 export const versions: ChangelogVersion[] = [
   {
+    version: 'v7',
+    date: '2026-12-12',
+    model: 'Claude Sonnet 5.5',
+    cost: '—',
+    headline: 'Pick of the festivals',
+    intro:
+      'Browse the Oscars, Cannes, the Golden Globes and the Emmys, and meet new cards: each title shows its own logo over its best backdrop, with the details one hover away.',
+    sections: [
+      {
+        kind: 'New',
+        items: [
+          {
+            title: 'Festival lists',
+            text: 'A new section on Home with the Oscars, Cannes, the Golden Globes and the Emmys. Open one to read about the festival and browse its winners and nominees, and add them to your lists right from the cards.',
+          },
+          {
+            title: 'Cards with the title’s logo',
+            text: 'Every card now shows the title’s own logo, centered at the bottom, over its highest-rated backdrop. No more text names and no more posters, in the same 16:9 shape as the backdrops.',
+          },
+          {
+            title: 'Logos you can read',
+            text: 'Titles often come with several versions of their logo. Aurora checks which one stands out against the backdrop and uses it, so a white logo never vanishes into a bright scene.',
+          },
+          {
+            title: 'Details on hover',
+            text: 'The status, years, genre and duration appear over a darker backdrop when you hover a card. On touch screens they’re always there, at the top.',
+          },
+        ],
+      },
+      {
+        kind: 'Improved',
+        items: [
+          {
+            title: 'The same grid everywhere',
+            text: 'Find new content, your lists, the festivals and the related titles now share one grid: four cards per row on wide screens, two on tablets and one on phones.',
+          },
+          {
+            title: 'More reliable lists',
+            text: 'Changing a title’s status, marking a favorite and finishing the first setup now save in a single step, so they can’t end up half done.',
+          },
+          {
+            title: 'Fonts from Aurora itself',
+            text: 'Text appears sooner, since the fonts no longer come from another site.',
+          },
+        ],
+      },
+      {
+        kind: 'Fixed',
+        items: [
+          {
+            title: 'No repeats in Find new content',
+            text: 'Titles no longer show up twice as you keep scrolling.',
+          },
+        ],
+      },
+    ],
+  },
+  {
     version: 'v4',
     date: '2026-11-21',
     model: 'Claude Sonnet 5.5',
