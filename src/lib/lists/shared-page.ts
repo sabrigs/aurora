@@ -29,7 +29,6 @@ import {
   inviteUrl,
   summarizeMembers,
 } from './shared-rules';
-import { posterUrl } from '../tmdb/images';
 import { buildTitleCard } from './title-card';
 
 const DESKTOP_QUERY = '(min-width: 768px)';
@@ -87,10 +86,6 @@ export async function initSharedListPage(root: HTMLElement) {
   const inviteCopy = $<HTMLButtonElement>('invite-copy');
   const inviteShare = $<HTMLButtonElement>('invite-share');
   const inviteError = $('invite-error');
-  const previewPoster = $<HTMLImageElement>('invite-preview-poster');
-  const previewTitle = $('invite-preview-title');
-  const previewText = $('invite-preview-text');
-  const previewHost = $('invite-preview-host');
   const inviteRenew = $('invite-renew');
   const inviteNew = $<HTMLButtonElement>('invite-new');
 
@@ -237,7 +232,7 @@ export async function initSharedListPage(root: HTMLElement) {
   let copiedTimer: number | undefined;
 
   // O convite: título com o nome da lista (e de quem convida) e a mensagem. Os apps de mensagem mostram o mesmo
-  // na prévia do link (ver /join/[code]).
+  // na prévia do link (ver /join/[code]); aqui só vão no que é copiado e compartilhado.
   const inviteTitle = () => {
     const me = members.find((member) => member.userId === userId)?.name;
     return me
@@ -246,19 +241,9 @@ export async function initSharedListPage(root: HTMLElement) {
   };
   const inviteMessage = () => t('shared.inviteMessage', { name: current.name });
 
-  const renderInvitePreview = () => {
-    previewTitle.textContent = inviteTitle();
-    previewText.textContent = t('shared.inviteCardText');
-    previewHost.textContent = window.location.host;
-    const poster = posterUrl(items.find((item) => item.posterPath)?.posterPath ?? null, 'w154');
-    previewPoster.hidden = !poster;
-    if (poster) previewPoster.src = poster;
-  };
-
   const openInvite = () => {
     inviteError.hidden = true;
     inviteLink.value = currentInviteUrl();
-    renderInvitePreview();
     inviteCopy.textContent = t('shared.copyLink');
     inviteShare.hidden = typeof navigator.share !== 'function';
     inviteRenew.hidden = !canManageList(current.role);

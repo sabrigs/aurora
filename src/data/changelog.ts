@@ -36,7 +36,7 @@ export const versions: ChangelogVersion[] = [
           },
           {
             title: 'Invite link',
-            text: 'Every shared list has its own link. Whoever opens it joins the list, which appears in their My lists right away. Share it as an invitation: a message with the list’s name, and a preview of the link in your chats. If you want to close the door, generate a new link and the old one stops working.',
+            text: 'Every shared list has its own link. Whoever opens it joins the list, which appears in their My lists right away. Copy or share it as an invitation: a message with the list’s name, and a preview of the link in your chats. If you want to close the door, generate a new link and the old one stops working.',
           },
           {
             title: 'See who’s in the list',
@@ -44,7 +44,7 @@ export const versions: ChangelogVersion[] = [
           },
           {
             title: 'Add to list',
-            text: 'The dropdown on any title now has “Add to list”, with your shared lists to pick from. A title can’t be added twice to the same list.',
+            text: 'The dropdown on any title now has “Add to list”, with your shared lists to pick from, and it closes as soon as the title is in. A title can’t be added twice to the same list.',
           },
           {
             title: 'Who added it',

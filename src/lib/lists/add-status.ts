@@ -18,7 +18,6 @@ import { menuFor, type ActionKey } from './rules';
 import { SERIES_INTERCEPTS } from './series-flows';
 import {
   addToSharedList,
-  createSharedList,
   getSharedLists,
   getSharedListsWithTitle,
 } from './shared';
@@ -41,7 +40,6 @@ const ICONS = {
   play: svg('<path d="M8 5.5v13l10.5-6.5z" />'),
   heart: svg('<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z" />'),
   listPlus: svg('<path d="M4 7h11M4 12h7M4 17h7M17 14v6M14 17h6" />'),
-  plus: svg('<path d="M12 5v14M5 12h14" />'),
   heartBroken: svg('<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z" /><path d="M12 7.4l-2 3.6 3 2-1.5 3.5" />'),
 } as const;
 
@@ -220,28 +218,13 @@ export const initAddStatus = async (root: HTMLElement) => {
       }
     };
 
-    const create = document.createElement('button');
-    create.type = 'button';
-    create.className = 'menu-item';
-    create.innerHTML = `${ICONS.plus}<span></span>`;
-    create.querySelector('span')!.textContent = t('shared.newList');
-    create.addEventListener('click', async () => {
-      message.hidden = true;
-      haptics.trigger('success');
-      create.disabled = true;
-      try {
-        const listId = await createSharedList(t('shared.defaultName'));
-        await addToSharedList(listId, ref);
-        dialog.close();
-      } catch (error) {
-        console.error(error);
-        create.disabled = false;
-        fail(sharedListError(error) === 'too_many_lists' ? 'shared.tooMany' : 'shared.createError');
-      }
-    });
+    // Sem listas compartilhadas, avisa onde criar (o atalho de criar fica só em My lists).
+    if (lists.length === 0) {
+      message.textContent = t('shared.noLists');
+      message.hidden = false;
+    }
 
     itemsBox.append(
-      create,
       ...lists.map((list) => {
         const row = document.createElement('button');
         row.type = 'button';

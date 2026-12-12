@@ -93,15 +93,6 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
 		<dialog class="popover panel" id="invite-dialog" aria-labelledby="invite-title">
 			<h2 class="confirm-title" id="invite-title">{tr('shared.inviteTitle')}</h2>
 			<p class="confirm-body">{tr('shared.inviteText')}</p>
-			<p class="invite-preview-label">{tr('shared.invitePreview')}</p>
-			<div class="invite-preview" id="invite-preview">
-				<img class="invite-preview__poster" id="invite-preview-poster" alt="" width="48" height="72" hidden />
-				<div class="invite-preview__text">
-					<strong id="invite-preview-title"></strong>
-					<span id="invite-preview-text"></span>
-					<span class="invite-preview__host" id="invite-preview-host"></span>
-				</div>
-			</div>
 			<div class="field">
 				<InputField id="invite-link" type="text" readonly aria-label={tr('shared.inviteTitle')} />
 			</div>
@@ -301,55 +292,6 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
 	.link-button:disabled {
 		opacity: 0.6;
 		cursor: wait;
-	}
-
-	/* Prévia do convite: como o link aparece nos apps de mensagem. */
-	.invite-preview-label {
-		margin: 8px 0 0;
-		font-size: 0.8125rem;
-		color: var(--color-text-muted);
-	}
-
-	.invite-preview {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 10px;
-		border-radius: 12px;
-		background-color: var(--color-surface-hover);
-	}
-
-	.invite-preview__poster {
-		flex: 0 0 auto;
-		width: 48px;
-		height: 72px;
-		border-radius: 6px;
-		object-fit: cover;
-	}
-
-	.invite-preview__poster[hidden] {
-		display: none;
-	}
-
-	.invite-preview__text {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
-		font-size: 0.875rem;
-		overflow-wrap: anywhere;
-	}
-
-	.invite-preview__text strong {
-		font-size: 0.9375rem;
-	}
-
-	.invite-preview__text span {
-		color: var(--color-text-muted);
-	}
-
-	.invite-preview__host {
-		font-size: 0.75rem;
 	}
 
 	.invite-renew {
